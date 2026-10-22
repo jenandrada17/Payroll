@@ -1547,6 +1547,7 @@ Module SelectFromDatabase
                         ORDER BY FULLNAME, allow_id ASC "
         End If
 
+        TestingScript_String(mysql)
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_ALLOWANCES")
             LV.Items.Clear()
             progressBarStart(ds.Tables(0).Rows.Count)

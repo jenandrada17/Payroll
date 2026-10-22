@@ -333,8 +333,6 @@ Module Public_Function
         End Try
     End Sub
 
-
-
     Friend Sub TempAttendance()
         RunCommand("DELETE FROM TEMP_ATTENDANCE")
     End Sub
