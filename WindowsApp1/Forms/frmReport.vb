@@ -1564,7 +1564,10 @@ Public Class frmReport
                             WHEN HO_CATEGORY = '' THEN ''
                             ELSE HO_CATEGORY 
                         END AS HO_CATEGORY,  
-                        C.CATEGORY, 
+                        CASE 
+                            WHEN C.CATEGORY LIKE 'MP2%' THEN 'MP2' 
+                            ELSE C.CATEGORY 
+                        END AS CATEGORY, 
                         TRANSAC_NAME,  
                         COMPANY, 
                         SUM(AMOUNT) AS TOTS 
@@ -1573,7 +1576,11 @@ Public Class frmReport
                     LEFT JOIN 
                      RECORDED_ALLOW_DEDUC C ON C.BIO_NO = A.BIOMETRICID and C.PAYDATE = '{PAYDATE}'    
                     GROUP BY 
-                     BRANCH_CODE, COMPANY, C.CATEGORY, TRANSAC_NAME, HO_CATEGORY"
+                     BRANCH_CODE, 
+                     COMPANY, 
+                     CASE WHEN C.CATEGORY LIKE 'MP2%' THEN 'MP2' ELSE C.CATEGORY END, 
+                     TRANSAC_NAME, 
+                     HO_CATEGORY"
 
             TestingScript_String(mysql)
             Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
@@ -1603,6 +1610,11 @@ Public Class frmReport
                             If CATEGORY.ToUpper = "BASIC PAY" Or CATEGORY.ToUpper = "BASIC REFUND" Then
                                 CATEGORY = "Basic Refund"
                             End If
+
+                            'If CATEGORY = "MP2" Or CATEGORY.Contains("MP2 (") Then
+                            '    CATEGORY = "MP2"
+                            '    Console.WriteLine(CATEGORY)
+                            'End If
 
                             If DC_Amount <> 0 Then
 

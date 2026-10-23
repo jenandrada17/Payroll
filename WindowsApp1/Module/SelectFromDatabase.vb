@@ -3376,7 +3376,7 @@ Module SelectFromDatabase
     Friend Function GetDeductionAmount_MP2(paydate As String, Optional bioNo As Integer = 0) As Decimal
         Dim dataa As Decimal = 0
         Dim perBioNo As String = IIf(bioNo = 0, "", $"AND BIO_NO={bioNo}")
-        Dim mysql As String = $"SELECT SUM(AMOUNT) FROM RECORDED_ALLOW_DEDUC WHERE TRANSAC_NAME='DEDUCTION' AND CATEGORY='MP2' AND PAYDATE='{paydate}' {perBioNo}"
+        Dim mysql As String = $"SELECT SUM(AMOUNT) FROM RECORDED_ALLOW_DEDUC WHERE TRANSAC_NAME='DEDUCTION' AND PAYDATE='{paydate}' {perBioNo} AND (CATEGORY LIKE 'MP2 (%' OR CATEGORY='MP2')"
         Using ds As DataSet = LoadSQL(mysql)
             If ds.Tables(0).Rows.Count > 0 Then
                 With ds.Tables(0).Rows(0)
