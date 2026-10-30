@@ -23,20 +23,20 @@ Partial Class frmLoan
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
-        Dim DataGridViewCellStyle1 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle2 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle3 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle4 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle5 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle6 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim DataGridViewCellStyle7 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle8 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle9 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle10 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle11 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle12 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle13 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle14 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle28 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle29 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle30 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle31 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle32 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle15 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle33 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle34 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle35 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle36 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle37 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle38 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle39 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Me.Close_LBL = New System.Windows.Forms.Label()
         Me.Loans_Tab = New System.Windows.Forms.TabControl()
         Me.TabPage2 = New System.Windows.Forms.TabPage()
@@ -294,6 +294,8 @@ Partial Class frmLoan
         Me.DataGridViewTextBoxColumn3 = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.DataGridViewTextBoxColumn4 = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.DataGridViewTextBoxColumn5 = New System.Windows.Forms.DataGridViewTextBoxColumn()
+        Me.Label0 = New System.Windows.Forms.Label()
+        Me.txtPartialPaymentRemarks = New System.Windows.Forms.RichTextBox()
         Me.Loans_Tab.SuspendLayout()
         Me.TabPage2.SuspendLayout()
         Me.GroupBox6.SuspendLayout()
@@ -624,36 +626,36 @@ Partial Class frmLoan
         '
         Me.Context_Deduct.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.PartialPaymentDeducMenu, Me.menu_subtotal, Me.Balance_MenuItem, Me.menu_edit, Me.menu_remove})
         Me.Context_Deduct.Name = "Context_deduct"
-        Me.Context_Deduct.Size = New System.Drawing.Size(157, 114)
+        Me.Context_Deduct.Size = New System.Drawing.Size(158, 114)
         '
         'PartialPaymentDeducMenu
         '
         Me.PartialPaymentDeducMenu.Name = "PartialPaymentDeducMenu"
-        Me.PartialPaymentDeducMenu.Size = New System.Drawing.Size(156, 22)
+        Me.PartialPaymentDeducMenu.Size = New System.Drawing.Size(157, 22)
         Me.PartialPaymentDeducMenu.Text = "Partial Payment"
         '
         'menu_subtotal
         '
         Me.menu_subtotal.Name = "menu_subtotal"
-        Me.menu_subtotal.Size = New System.Drawing.Size(156, 22)
+        Me.menu_subtotal.Size = New System.Drawing.Size(157, 22)
         Me.menu_subtotal.Text = "View Subtotal"
         '
         'Balance_MenuItem
         '
         Me.Balance_MenuItem.Name = "Balance_MenuItem"
-        Me.Balance_MenuItem.Size = New System.Drawing.Size(156, 22)
+        Me.Balance_MenuItem.Size = New System.Drawing.Size(157, 22)
         Me.Balance_MenuItem.Text = "Balance"
         '
         'menu_edit
         '
         Me.menu_edit.Name = "menu_edit"
-        Me.menu_edit.Size = New System.Drawing.Size(156, 22)
+        Me.menu_edit.Size = New System.Drawing.Size(157, 22)
         Me.menu_edit.Text = "Edit"
         '
         'menu_remove
         '
         Me.menu_remove.Name = "menu_remove"
-        Me.menu_remove.Size = New System.Drawing.Size(156, 22)
+        Me.menu_remove.Size = New System.Drawing.Size(157, 22)
         Me.menu_remove.Text = "Remove"
         Me.menu_remove.Visible = False
         '
@@ -838,30 +840,30 @@ Partial Class frmLoan
         '
         Me.Context_SSS.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.PartialPaymentSSSMenuItem, Me.SSSSubtotal_Menu, Me.SSSBalance_Menu, Me.SSSEdit_Menu})
         Me.Context_SSS.Name = "Context_deduct"
-        Me.Context_SSS.Size = New System.Drawing.Size(157, 92)
+        Me.Context_SSS.Size = New System.Drawing.Size(158, 92)
         '
         'PartialPaymentSSSMenuItem
         '
         Me.PartialPaymentSSSMenuItem.Name = "PartialPaymentSSSMenuItem"
-        Me.PartialPaymentSSSMenuItem.Size = New System.Drawing.Size(156, 22)
+        Me.PartialPaymentSSSMenuItem.Size = New System.Drawing.Size(157, 22)
         Me.PartialPaymentSSSMenuItem.Text = "Partial Payment"
         '
         'SSSSubtotal_Menu
         '
         Me.SSSSubtotal_Menu.Name = "SSSSubtotal_Menu"
-        Me.SSSSubtotal_Menu.Size = New System.Drawing.Size(156, 22)
+        Me.SSSSubtotal_Menu.Size = New System.Drawing.Size(157, 22)
         Me.SSSSubtotal_Menu.Text = "View Subtotal"
         '
         'SSSBalance_Menu
         '
         Me.SSSBalance_Menu.Name = "SSSBalance_Menu"
-        Me.SSSBalance_Menu.Size = New System.Drawing.Size(156, 22)
+        Me.SSSBalance_Menu.Size = New System.Drawing.Size(157, 22)
         Me.SSSBalance_Menu.Text = "Balance"
         '
         'SSSEdit_Menu
         '
         Me.SSSEdit_Menu.Name = "SSSEdit_Menu"
-        Me.SSSEdit_Menu.Size = New System.Drawing.Size(156, 22)
+        Me.SSSEdit_Menu.Size = New System.Drawing.Size(157, 22)
         Me.SSSEdit_Menu.Text = "Edit"
         '
         'SSS_SearchEmp_BTN
@@ -1003,30 +1005,30 @@ Partial Class frmLoan
         '
         Me.Context_Pagibg.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.PartialPaymentPagMenuItem, Me.PagSubTotal_Menu, Me.PagBalance_Menu, Me.PagEdit_Menu})
         Me.Context_Pagibg.Name = "Context_deduct"
-        Me.Context_Pagibg.Size = New System.Drawing.Size(157, 92)
+        Me.Context_Pagibg.Size = New System.Drawing.Size(158, 92)
         '
         'PartialPaymentPagMenuItem
         '
         Me.PartialPaymentPagMenuItem.Name = "PartialPaymentPagMenuItem"
-        Me.PartialPaymentPagMenuItem.Size = New System.Drawing.Size(156, 22)
+        Me.PartialPaymentPagMenuItem.Size = New System.Drawing.Size(157, 22)
         Me.PartialPaymentPagMenuItem.Text = "Partial Payment"
         '
         'PagSubTotal_Menu
         '
         Me.PagSubTotal_Menu.Name = "PagSubTotal_Menu"
-        Me.PagSubTotal_Menu.Size = New System.Drawing.Size(156, 22)
+        Me.PagSubTotal_Menu.Size = New System.Drawing.Size(157, 22)
         Me.PagSubTotal_Menu.Text = "View Subtotal"
         '
         'PagBalance_Menu
         '
         Me.PagBalance_Menu.Name = "PagBalance_Menu"
-        Me.PagBalance_Menu.Size = New System.Drawing.Size(156, 22)
+        Me.PagBalance_Menu.Size = New System.Drawing.Size(157, 22)
         Me.PagBalance_Menu.Text = "Balance"
         '
         'PagEdit_Menu
         '
         Me.PagEdit_Menu.Name = "PagEdit_Menu"
-        Me.PagEdit_Menu.Size = New System.Drawing.Size(156, 22)
+        Me.PagEdit_Menu.Size = New System.Drawing.Size(157, 22)
         Me.PagEdit_Menu.Text = "Edit"
         '
         'Label27
@@ -2008,13 +2010,13 @@ Partial Class frmLoan
         Me.gridSOA.BackgroundColor = System.Drawing.SystemColors.ButtonFace
         Me.gridSOA.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.gridSOA.ColumnHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None
-        DataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle1.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle1.Font = New System.Drawing.Font("Dubai", 12.75!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle1.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle1.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle1.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        Me.gridSOA.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle1
+        DataGridViewCellStyle7.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle7.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle7.Font = New System.Drawing.Font("Dubai", 12.75!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle7.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle7.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle7.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        Me.gridSOA.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle7
         Me.gridSOA.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
         Me.gridSOA.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.dataFullname, Me.dataStatus, Me.dataDateEnded, Me.dataDesignation, Me.dataCompany})
         Me.gridSOA.ContextMenuStrip = Me.Context_SOA
@@ -2028,8 +2030,8 @@ Partial Class frmLoan
         '
         'dataFullname
         '
-        DataGridViewCellStyle2.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.dataFullname.DefaultCellStyle = DataGridViewCellStyle2
+        DataGridViewCellStyle28.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.dataFullname.DefaultCellStyle = DataGridViewCellStyle28
         Me.dataFullname.Frozen = True
         Me.dataFullname.HeaderText = "Name"
         Me.dataFullname.Name = "dataFullname"
@@ -2039,8 +2041,8 @@ Partial Class frmLoan
         '
         'dataStatus
         '
-        DataGridViewCellStyle3.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.dataStatus.DefaultCellStyle = DataGridViewCellStyle3
+        DataGridViewCellStyle29.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.dataStatus.DefaultCellStyle = DataGridViewCellStyle29
         Me.dataStatus.HeaderText = "Status"
         Me.dataStatus.Name = "dataStatus"
         Me.dataStatus.ReadOnly = True
@@ -2049,8 +2051,8 @@ Partial Class frmLoan
         '
         'dataDateEnded
         '
-        DataGridViewCellStyle4.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.dataDateEnded.DefaultCellStyle = DataGridViewCellStyle4
+        DataGridViewCellStyle30.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.dataDateEnded.DefaultCellStyle = DataGridViewCellStyle30
         Me.dataDateEnded.HeaderText = "Date Ended"
         Me.dataDateEnded.Name = "dataDateEnded"
         Me.dataDateEnded.ReadOnly = True
@@ -2059,8 +2061,8 @@ Partial Class frmLoan
         '
         'dataDesignation
         '
-        DataGridViewCellStyle5.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.dataDesignation.DefaultCellStyle = DataGridViewCellStyle5
+        DataGridViewCellStyle31.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.dataDesignation.DefaultCellStyle = DataGridViewCellStyle31
         Me.dataDesignation.HeaderText = "Designation"
         Me.dataDesignation.Name = "dataDesignation"
         Me.dataDesignation.ReadOnly = True
@@ -2068,8 +2070,8 @@ Partial Class frmLoan
         '
         'dataCompany
         '
-        DataGridViewCellStyle6.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.dataCompany.DefaultCellStyle = DataGridViewCellStyle6
+        DataGridViewCellStyle32.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.dataCompany.DefaultCellStyle = DataGridViewCellStyle32
         Me.dataCompany.HeaderText = "Company"
         Me.dataCompany.Name = "dataCompany"
         Me.dataCompany.ReadOnly = True
@@ -2079,18 +2081,18 @@ Partial Class frmLoan
         '
         Me.Context_SOA.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.menuForm, Me.menuAttachment})
         Me.Context_SOA.Name = "Context_deduct"
-        Me.Context_SOA.Size = New System.Drawing.Size(178, 48)
+        Me.Context_SOA.Size = New System.Drawing.Size(179, 48)
         '
         'menuForm
         '
         Me.menuForm.Name = "menuForm"
-        Me.menuForm.Size = New System.Drawing.Size(177, 22)
+        Me.menuForm.Size = New System.Drawing.Size(178, 22)
         Me.menuForm.Text = "Form"
         '
         'menuAttachment
         '
         Me.menuAttachment.Name = "menuAttachment"
-        Me.menuAttachment.Size = New System.Drawing.Size(177, 22)
+        Me.menuAttachment.Size = New System.Drawing.Size(178, 22)
         Me.menuAttachment.Text = "Upload Attachment"
         '
         'TabPage8
@@ -2115,13 +2117,13 @@ Partial Class frmLoan
         Me.grid_Attachment.BackgroundColor = System.Drawing.SystemColors.ButtonFace
         Me.grid_Attachment.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.grid_Attachment.ColumnHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None
-        DataGridViewCellStyle7.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle7.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle7.Font = New System.Drawing.Font("Dubai", 12.75!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle7.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle7.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle7.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        Me.grid_Attachment.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle7
+        DataGridViewCellStyle15.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle15.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle15.Font = New System.Drawing.Font("Dubai", 12.75!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle15.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle15.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle15.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        Me.grid_Attachment.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle15
         Me.grid_Attachment.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
         Me.grid_Attachment.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.dgv_Fullname, Me.dgv_Status, Me.dgv_DateEnded, Me.dgv_Designation, Me.dgv_Company, Me.dgv_Remarks, Me.dgv_Attachment})
         Me.grid_Attachment.ContextMenuStrip = Me.Context_SOA
@@ -2135,8 +2137,8 @@ Partial Class frmLoan
         '
         'dgv_Fullname
         '
-        DataGridViewCellStyle8.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.dgv_Fullname.DefaultCellStyle = DataGridViewCellStyle8
+        DataGridViewCellStyle33.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.dgv_Fullname.DefaultCellStyle = DataGridViewCellStyle33
         Me.dgv_Fullname.Frozen = True
         Me.dgv_Fullname.HeaderText = "Name"
         Me.dgv_Fullname.Name = "dgv_Fullname"
@@ -2146,8 +2148,8 @@ Partial Class frmLoan
         '
         'dgv_Status
         '
-        DataGridViewCellStyle9.Font = New System.Drawing.Font("Dubai", 11.25!)
-        Me.dgv_Status.DefaultCellStyle = DataGridViewCellStyle9
+        DataGridViewCellStyle34.Font = New System.Drawing.Font("Dubai", 11.25!)
+        Me.dgv_Status.DefaultCellStyle = DataGridViewCellStyle34
         Me.dgv_Status.HeaderText = "Status"
         Me.dgv_Status.Name = "dgv_Status"
         Me.dgv_Status.ReadOnly = True
@@ -2156,8 +2158,8 @@ Partial Class frmLoan
         '
         'dgv_DateEnded
         '
-        DataGridViewCellStyle10.Font = New System.Drawing.Font("Dubai", 11.25!)
-        Me.dgv_DateEnded.DefaultCellStyle = DataGridViewCellStyle10
+        DataGridViewCellStyle35.Font = New System.Drawing.Font("Dubai", 11.25!)
+        Me.dgv_DateEnded.DefaultCellStyle = DataGridViewCellStyle35
         Me.dgv_DateEnded.HeaderText = "Date Ended"
         Me.dgv_DateEnded.Name = "dgv_DateEnded"
         Me.dgv_DateEnded.ReadOnly = True
@@ -2166,8 +2168,8 @@ Partial Class frmLoan
         '
         'dgv_Designation
         '
-        DataGridViewCellStyle11.Font = New System.Drawing.Font("Dubai", 11.25!)
-        Me.dgv_Designation.DefaultCellStyle = DataGridViewCellStyle11
+        DataGridViewCellStyle36.Font = New System.Drawing.Font("Dubai", 11.25!)
+        Me.dgv_Designation.DefaultCellStyle = DataGridViewCellStyle36
         Me.dgv_Designation.HeaderText = "Designation"
         Me.dgv_Designation.Name = "dgv_Designation"
         Me.dgv_Designation.ReadOnly = True
@@ -2175,8 +2177,8 @@ Partial Class frmLoan
         '
         'dgv_Company
         '
-        DataGridViewCellStyle12.Font = New System.Drawing.Font("Dubai", 11.25!)
-        Me.dgv_Company.DefaultCellStyle = DataGridViewCellStyle12
+        DataGridViewCellStyle37.Font = New System.Drawing.Font("Dubai", 11.25!)
+        Me.dgv_Company.DefaultCellStyle = DataGridViewCellStyle37
         Me.dgv_Company.HeaderText = "Company"
         Me.dgv_Company.Name = "dgv_Company"
         Me.dgv_Company.ReadOnly = True
@@ -2184,18 +2186,18 @@ Partial Class frmLoan
         '
         'dgv_Remarks
         '
-        DataGridViewCellStyle13.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter
-        DataGridViewCellStyle13.Font = New System.Drawing.Font("Dubai", 11.25!)
-        Me.dgv_Remarks.DefaultCellStyle = DataGridViewCellStyle13
+        DataGridViewCellStyle38.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter
+        DataGridViewCellStyle38.Font = New System.Drawing.Font("Dubai", 11.25!)
+        Me.dgv_Remarks.DefaultCellStyle = DataGridViewCellStyle38
         Me.dgv_Remarks.HeaderText = "Remarks"
         Me.dgv_Remarks.Name = "dgv_Remarks"
         Me.dgv_Remarks.Width = 110
         '
         'dgv_Attachment
         '
-        DataGridViewCellStyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter
-        DataGridViewCellStyle14.Font = New System.Drawing.Font("Dubai", 11.25!)
-        Me.dgv_Attachment.DefaultCellStyle = DataGridViewCellStyle14
+        DataGridViewCellStyle39.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter
+        DataGridViewCellStyle39.Font = New System.Drawing.Font("Dubai", 11.25!)
+        Me.dgv_Attachment.DefaultCellStyle = DataGridViewCellStyle39
         Me.dgv_Attachment.HeaderText = "Attachment"
         Me.dgv_Attachment.Name = "dgv_Attachment"
         Me.dgv_Attachment.Width = 140
@@ -2221,6 +2223,8 @@ Partial Class frmLoan
         'Partial_Panel
         '
         Me.Partial_Panel.BackColor = System.Drawing.Color.LightSalmon
+        Me.Partial_Panel.Controls.Add(Me.txtPartialPaymentRemarks)
+        Me.Partial_Panel.Controls.Add(Me.Label0)
         Me.Partial_Panel.Controls.Add(Me.PartialName_txt)
         Me.Partial_Panel.Controls.Add(Me.Label52)
         Me.Partial_Panel.Controls.Add(Me.PartialCat_txt)
@@ -2279,7 +2283,7 @@ Partial Class frmLoan
         '
         Me.Label50.AutoSize = True
         Me.Label50.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Label50.Location = New System.Drawing.Point(361, 0)
+        Me.Label50.Location = New System.Drawing.Point(366, 0)
         Me.Label50.Name = "Label50"
         Me.Label50.Size = New System.Drawing.Size(38, 22)
         Me.Label50.TabIndex = 120
@@ -2288,7 +2292,7 @@ Partial Class frmLoan
         'PartialX_btn
         '
         Me.PartialX_btn.Font = New System.Drawing.Font("Dubai", 8.249999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.PartialX_btn.Location = New System.Drawing.Point(333, 80)
+        Me.PartialX_btn.Location = New System.Drawing.Point(340, 183)
         Me.PartialX_btn.Name = "PartialX_btn"
         Me.PartialX_btn.Size = New System.Drawing.Size(52, 38)
         Me.PartialX_btn.TabIndex = 119
@@ -2298,7 +2302,7 @@ Partial Class frmLoan
         'PartialCheck_btn
         '
         Me.PartialCheck_btn.Font = New System.Drawing.Font("Dubai", 8.249999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.PartialCheck_btn.Location = New System.Drawing.Point(334, 130)
+        Me.PartialCheck_btn.Location = New System.Drawing.Point(341, 233)
         Me.PartialCheck_btn.Name = "PartialCheck_btn"
         Me.PartialCheck_btn.Size = New System.Drawing.Size(52, 38)
         Me.PartialCheck_btn.TabIndex = 118
@@ -2747,6 +2751,24 @@ Partial Class frmLoan
         '
         Me.DataGridViewTextBoxColumn5.Name = "DataGridViewTextBoxColumn5"
         '
+        'Label0
+        '
+        Me.Label0.AutoSize = True
+        Me.Label0.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label0.Location = New System.Drawing.Point(12, 187)
+        Me.Label0.Name = "Label0"
+        Me.Label0.Size = New System.Drawing.Size(65, 25)
+        Me.Label0.TabIndex = 125
+        Me.Label0.Text = "Remarks"
+        '
+        'txtPartialPaymentRemarks
+        '
+        Me.txtPartialPaymentRemarks.Location = New System.Drawing.Point(88, 183)
+        Me.txtPartialPaymentRemarks.Name = "txtPartialPaymentRemarks"
+        Me.txtPartialPaymentRemarks.Size = New System.Drawing.Size(239, 84)
+        Me.txtPartialPaymentRemarks.TabIndex = 128
+        Me.txtPartialPaymentRemarks.Text = ""
+        '
         'frmLoan
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
@@ -3064,4 +3086,6 @@ Partial Class frmLoan
     Friend WithEvents dgv_Company As DataGridViewTextBoxColumn
     Friend WithEvents dgv_Remarks As DataGridViewButtonColumn
     Friend WithEvents dgv_Attachment As DataGridViewButtonColumn
+    Friend WithEvents Label0 As Label
+    Friend WithEvents txtPartialPaymentRemarks As RichTextBox
 End Class

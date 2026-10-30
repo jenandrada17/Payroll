@@ -631,7 +631,7 @@ Public Class frmLoan
         Dim x As Integer = (Parent.ClientSize.Width - Partial_Panel.Width) / 2
         Dim y As Integer = (Parent.ClientSize.Height - Partial_Panel.Height) / 2
         Partial_Panel.Location = New Point(x, y)
-        Partial_Panel.Size = New Size(405, 189)
+        Partial_Panel.Size = New Size(405, 281)
         Partial_Panel.Visible = True
     End Sub
 
@@ -661,14 +661,15 @@ Public Class frmLoan
         Else
             Dim result As DialogResult = MsgBox("Are you sure you want to save changes?", MsgBoxStyle.YesNo)
             If result = DialogResult.Yes Then
-                SavePartialPayment(PartialName_txt.Tag, Label52.Tag, PartialAmount_txt.Text)
+                SavePartialPayment(PartialName_txt.Tag, Label52.Tag, PartialAmount_txt.Text, txtPartialPaymentRemarks.Text)
                 CheckDeduction_Loans_IfZeroBalance(Label52.Tag) 'BIO_NO
 
-                SaveLogs($"ADDED DEDUCTION PARTIAL PAYMENT - {PartialName_txt.Text} ({Label52.Tag}), Deduction_ID({PartialName_txt.Tag}),  Category({PartialCat_txt.Text}), Amount({PartialAmount_txt.Text})", frmMainForm.UserName_LBL.Text)
+                SaveLogs($"ADDED DEDUCTION PARTIAL PAYMENT - {PartialName_txt.Text} ({Label52.Tag}), Deduction_ID({PartialName_txt.Tag}),  Category({PartialCat_txt.Text}), Amount({PartialAmount_txt.Text}), Remarks({txtPartialPaymentRemarks.Text})", frmMainForm.UserName_LBL.Text)
 
                 PartialName_txt.Clear()
                 PartialCat_txt.Clear()
                 PartialAmount_txt.Clear()
+                txtPartialPaymentRemarks.Clear()
                 Partial_Panel.Visible = False
                 Lists_deduction(Deduc_list)
                 Load_Loans(SSSLoan_LV, "PAYROLL_DEDUCTION", "SSS LOAN")

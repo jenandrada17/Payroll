@@ -1977,7 +1977,7 @@ Module SaveUpdate
                         End If
                     End Using
 
-                    If SBU_With_Balance(bioNo) Then
+                    If isRemittanceActivated(bioNo, paydate_) And SBU_With_Balance(bioNo) Then
 
                         SBU = SBU_Amount(bioNo)
                         Dim balanceSBU As Decimal = SBU_Balance(bioNo)
@@ -3109,7 +3109,7 @@ Module SaveUpdate
         End Using
     End Sub
 
-    Friend Sub SavePartialPayment(deduc_id As Integer, bio_no As Integer, amount As Decimal)
+    Friend Sub SavePartialPayment(deduc_id As Integer, bio_no As Integer, amount As Decimal, remarks As String)
         Dim mysql As String = $"Select * from PARTIAL_PAYMENT"
         Using ds As DataSet = LoadSQL(mysql, "PARTIAL_PAYMENT")
 
@@ -3119,6 +3119,7 @@ Module SaveUpdate
                 .Item("BIO_NO") = bio_no
                 .Item("AMOUNT") = amount
                 .Item("DATEE") = Date.Now
+                .Item("REMARKS") = remarks
             End With
 
             ds.Tables(0).Rows.Add(dsNew)
