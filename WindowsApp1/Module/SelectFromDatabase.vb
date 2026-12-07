@@ -1169,14 +1169,6 @@ Module SelectFromDatabase
         While rdr.Read()
             If rdr.HasRows Then
                 With rdr
-                    'If combo.Name = "Branch_ComboB" Or combo.Name = "DTR_Branch_Combo" Or combo.Name = "Rate_Branch_ComboB" Or combo.Name = "Rate_Pos_ComboB" Or combo.Name = "Allow_Category_Combo" Or combo.Name = "DE_Category_Combo" Then
-                    '    combo.Items.Add(rdr.Item(0).ToString)
-                    '    combo.Items.Remove("")
-                    'Else
-                    '    Dim datee As DateTime = rdr.Item(0).ToString
-                    '    combo.Items.Add(datee.ToString("d"))
-                    'End If
-
                     If isDate Then
                         Dim datee As DateTime = rdr.Item(0).ToString
                         combo.Items.Add(datee.ToString("d"))

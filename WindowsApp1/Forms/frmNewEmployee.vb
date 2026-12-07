@@ -653,6 +653,11 @@ Public Class frmNewEmployee
             SwitchForm_Payout(FormName.Payout, tmpEmp, btnSearch.Tag, "PAYSLIP")
             Close()
 
+        ElseIf txtSearch.Tag = "Bonus-Employee" Then
+
+            SwitchForm_Payout(FormName.Payout, tmpEmp, btnSearch.Tag, "BONUS")
+            Close()
+
         ElseIf txtSearch.Tag = "Settings-Rate" Then
 
             SwitchForm_Settings(FormName.Settings, tmpEmp, "RATE")

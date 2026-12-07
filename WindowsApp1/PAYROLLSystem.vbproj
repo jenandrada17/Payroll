@@ -523,6 +523,9 @@
     <EmbeddedResource Include="Reports\rpt_ListOfAllowance.rdlc" />
     <EmbeddedResource Include="Reports\rpt_Loans.rdlc" />
     <EmbeddedResource Include="Reports\rpt_LoansALL.rdlc" />
+    <EmbeddedResource Include="Reports\rpt_LoyaltyBonus.rdlc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </EmbeddedResource>
     <EmbeddedResource Include="Reports\rpt_NetPay_SegreCharges.rdlc" />
     <EmbeddedResource Include="Reports\rpt_NetPay.rdlc" />
     <EmbeddedResource Include="Reports\rpt_PAF.rdlc" />

@@ -1,9 +1,11 @@
 ﻿Imports System.Globalization
 Imports System.IO
 Imports System.Text.RegularExpressions
+Imports System.Windows.Documents
 Imports iTextSharp.text
 Imports iTextSharp.text.pdf
 Imports Microsoft.Reporting.WinForms
+Imports Org.BouncyCastle.Utilities
 Imports PdfSharp.Pdf
 Imports PdfSharp.Pdf.IO
 Imports Syncfusion.Pdf.Lists
@@ -36,7 +38,13 @@ Public Class frmPayout
         PopulateComboBox(Branch_ComboB, "TBL_EMPLOYEE", "BRANCHCODE")
         PopulateComboBox(Branch_ComboB, "TBL_EMPLOYEE", "BRANCHCODE")
 
+        '========================== BONUS TAB ===========================
+        PopulateComboBox(cbPaydateBunos, "RECORDED_ALLOW_DEDUC WHERE UPPER(CATEGORY) LIKE '%LOYALTY%'", "PAYDATE", True)
+        PopulateComboBox(cbBranchBonus, "TBL_EMPLOYEE", "BRANCHCODE")
+        PopulateComboBox(cbCompanyBonus, "TBL_EMPLOYEE", "COMPANY")
+
         Paydate_ComboB.Text = "--Select Payroll--"
+        cbPaydateBunos.Text = "--Select Payroll--"
     End Sub
 
     Private Sub Select_BTN_Click(sender As Object, e As EventArgs) Handles Select_BTN.Click
@@ -598,6 +606,7 @@ Public Class frmPayout
         TransacAdd_lbl.Text = "Allowance"
         Additional_Panel.BackColor = Color.LightCoral
         PopulateComboBox(cbCategoryAdd, "CATEGORIES WHERE NAME = 'PAYOUT ADDITIONAL'", "CATEGORY")
+        If paydate_ = $"12/15/{CDate(paydate_).Year}" Then cbCategoryAdd.Items.Add($"Loyalty & Performance Bonus {CDate(paydate_).Year}")
     End Sub
 
     Private Sub Additional_Panel_MouseDown(sender As Object, e As MouseEventArgs) Handles Additional_Panel.MouseDown
@@ -817,6 +826,43 @@ Public Class frmPayout
         End If
     End Sub
 
+    Private Sub rbPerBranchBonus_CheckedChanged(sender As Object, e As EventArgs) Handles rbPerBranchBonus.CheckedChanged
+        Branch_groupBunos.Visible = rbPerBranchBonus.Checked
+    End Sub
+
+    Private Sub rbPerCompanyBonus_CheckedChanged(sender As Object, e As EventArgs) Handles rbPerCompanyBonus.CheckedChanged
+        Company_groupBunos.Visible = rbPerCompanyBonus.Checked
+    End Sub
+
+    Private Sub rbPerEmployeeBonus_CheckedChanged(sender As Object, e As EventArgs) Handles rbPerEmployeeBonus.CheckedChanged
+        Employee_GroupBonus.Visible = rbPerEmployeeBonus.Checked
+    End Sub
+
+    Private Sub btnEmpSelectBonus_Click(sender As Object, e As EventArgs) Handles btnEmpSelectBonus.Click
+        If cbPaydateBunos.SelectedIndex < 0 Then
+            MsgBox("Please Select payroll date!", MsgBoxStyle.Exclamation, "Error")
+            Exit Sub
+        End If
+
+        Try
+            Dim instForm As Form = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmNewEmployee").SingleOrDefault()
+            If instForm Is Nothing Then
+                Dim frm As frmNewEmployee = DirectCast(CreateObjectInstance("frmNewEmployee"), Form)
+                frm.MdiParent = frmMainForm
+                frmMainForm.pNavigate.Controls.Add(frm)
+                frmMainForm.pNavigate.Tag = frm
+                frm.txtSearch.Tag = "Bonus-Employee"
+                frm.btnSearch.Tag = cbPaydateBunos.Text
+                frm.Dock = DockStyle.Fill
+                frm.BringToFront()
+                frm.Show()
+            Else
+                instForm.BringToFront()
+            End If
+        Catch ex As Exception
+        End Try
+    End Sub
+
     Private Sub Calculate_NetPay()
 
         Dim CONTRIB As Decimal = CDbl(SSSComp_LBL.Text) + CDbl(HDMF_LBL.Text) + CDbl(Philhealth_LBL.Text)
@@ -839,6 +885,312 @@ Public Class frmPayout
         NetPay_LBL.Text = FormatNumber(positive - negative)
         NetPay_LBL.Tag = FormatNumber(positive - negative)
 
+    End Sub
+
+    Private Sub btnEmpPreviewBonus_Click(sender As Object, e As EventArgs) Handles btnEmpPreviewBonus.Click
+        If cbPaydateBunos.SelectedIndex < 0 Then
+            MsgBox("Please Select Payroll.", MsgBoxStyle.Exclamation, "INVALID")
+            Exit Sub
+        End If
+
+        If txtEmployeeBonus.Text <> Nothing Then
+            If Not LoadBonusSlip(txtEmployeeBonus.Tag, cbPaydateBunos.Text) Then
+                MsgBox("No Loyalty & Performance Bonus record found for this employee.", MsgBoxStyle.Information, "Information")
+            End If
+        Else
+            MsgBox("Please Select Employee.", MsgBoxStyle.Exclamation, "INVALID")
+        End If
+    End Sub
+
+    Private Sub btnSendBonus_Click(sender As Object, e As EventArgs) Handles btnSendBonus.Click
+        Dim result As DialogResult = MessageBox.Show("Are you sure you want to send the Loyalty & Performance Bonus slip?", "Warning", MessageBoxButtons.YesNo)
+        If result <> DialogResult.Yes Then Exit Sub
+
+        If cbPaydateBunos.SelectedIndex < 0 Then
+            MsgBox("Please Select Payroll.", MsgBoxStyle.Exclamation, "INVALID")
+            Exit Sub
+        End If
+
+        Dim datee As DateTime = DateTime.Parse(cbPaydateBunos.Text)
+
+        If rbAllBonus.Checked Then
+            Bonus_Send_All()
+
+        ElseIf rbActiveEmployeeBonus.Checked Then
+            Bonus_Send_All(True)
+
+        ElseIf rbPerCompanyBonus.Checked Then
+            If cbCompanyBonus.SelectedIndex >= 0 Then
+                Bonus_Send_By("COMPANY", cbCompanyBonus.Text)
+            Else
+                MsgBox("Please Select Company.", MsgBoxStyle.Exclamation, "INVALID")
+            End If
+
+        ElseIf rbPerBranchBonus.Checked Then
+            If cbBranchBonus.SelectedIndex >= 0 Then
+                Bonus_Send_By("BRANCHCODE", cbBranchBonus.Text)
+                SaveLogs($"BONUS SLIP EMAILED PER BRANCH - {cbBranchBonus.Text}, Payroll({datee:MMM dd, yyyy})", frmMainForm.UserName_LBL.Text)
+            Else
+                MsgBox("Please Select Branch.", MsgBoxStyle.Exclamation, "INVALID")
+            End If
+
+        Else
+            If txtEmployeeBonus.Tag Is Nothing Then
+                MsgBox("Please Select Employee.", MsgBoxStyle.Exclamation, "INVALID")
+                Exit Sub
+            End If
+
+            If Not LoadBonusSlip(txtEmployeeBonus.Tag, cbPaydateBunos.Text) Then
+                MsgBox(txtEmployeeBonus.Text & " has no Loyalty & Performance Bonus record for this payroll.", MsgBoxStyle.Exclamation, "INVALID")
+                Exit Sub
+            End If
+
+            Dim emailAddress As String = txtEmailBonus.Text.Trim
+            Dim FoundMatch As Boolean = Regex.IsMatch(emailAddress, "\A(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\Z", RegexOptions.IgnoreCase)
+
+            If Not FoundMatch Then
+                MsgBox(txtEmployeeBonus.Text & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
+                Exit Sub
+            End If
+
+            Send_Email(
+                byteViewer:=rptBunos.LocalReport.Render("PDF"),
+                recipient_Email:=emailAddress,
+                recipient_Name:=txtEmployeeBonus.Text,
+                paydate:=datee.ToString("MMMM dd, yyyy"),
+                BodyText:=rbBodyTextBonus.Text,
+                subjectt:=$"LOYALTY & PERFORMANCE BONUS - {datee:MMMM dd, yyyy}",
+                bio_no:=txtEmployeeBonus.Tag,
+                payrollDate:=datee,
+                isBonus:=True
+            )
+
+            SaveLogs($"BONUS SLIP EMAILED TO {txtEmployeeBonus.Text}({txtEmployeeBonus.Tag}), Payroll({datee:MMM dd, yyyy})", frmMainForm.UserName_LBL.Text)
+            MsgBox("Email sent to " & txtEmployeeBonus.Text, MsgBoxStyle.Information, "Information")
+        End If
+    End Sub
+
+    Private Sub Bonus_Send_All(Optional allActive As Boolean = False)
+        Dim activeString As String = If(allActive, "AND B.EMP_STATUS <> 'INACTIVE'", "")
+        Dim payDate As DateTime = DateTime.Parse(cbPaydateBunos.Text)
+
+        Dim query As String = $"
+        SELECT DISTINCT R.BIO_NO AS BIOMETRIC_ID,
+               B.LASTNAME || ', ' || B.FIRSTNAME ||
+               CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END ||
+               CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+        FROM RECORDED_ALLOW_DEDUC R
+        INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
+        WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
+          AND R.TRANSAC_NAME = 'ALLOWANCE'
+          AND UPPER(R.CATEGORY) LIKE '%LOYALTY%'
+          AND COALESCE(R.BONUS_EMAIL_SENT, 0) = 0
+          {activeString}
+          AND NOT EXISTS (
+              SELECT 1 FROM USER_ACCESSIBILITY UA
+              WHERE UA.COMPANY = B.COMPANY AND UA.USERID = {userID}
+          )
+        ORDER BY R.BIO_NO;"
+
+        Using ds As DataSet = LoadSQL(query, "RECORDED_ALLOW_DEDUC")
+            If ds.Tables(0).Rows.Count = 0 Then
+                MsgBox("All bonus emails have been sent already (or no records found)!", MsgBoxStyle.Information, "Information")
+                Exit Sub
+            End If
+
+            progressBarStart(ds.Tables(0).Rows.Count)
+
+            For Each dr As DataRow In ds.Tables(0).Rows
+                Dim bioId As String = dr("BIOMETRIC_ID").ToString()
+                Dim fullName As String = dr("FULLNAME").ToString()
+
+                Dim recipient As String = GetEmail_recipient(bioId).Trim
+                If Not Regex.IsMatch(recipient, "\A[\w\.-]+@[\w\.-]+\.\w{2,}\Z", RegexOptions.IgnoreCase) Then
+                    MsgBox(fullName & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
+                    frmMainForm.AppProgressBar.Value += 1
+                    Continue For
+                End If
+
+                If LoadBonusSlip(bioId, cbPaydateBunos.Text) Then
+                    Dim pdfBytes As Byte() = rptBunos.LocalReport.Render("PDF")
+
+                    Send_Email(
+                    byteViewer:=pdfBytes,
+                    recipient_Email:=recipient,
+                    recipient_Name:=fullName,
+                    paydate:=payDate.ToString("MMMM dd, yyyy"),
+                    BodyText:=rbBodyTextBonus.Text,
+                    subjectt:=$"LOYALTY & PERFORMANCE BONUS - {payDate:MMMM dd, yyyy}",
+                    bio_no:=bioId,
+                    payrollDate:=cbPaydateBunos.Text,
+                    isBonus:=True
+                )
+
+                    SaveLogs($"BONUS SLIP EMAILED TO {fullName}({bioId}), Payroll({payDate:MMM dd, yyyy})", frmMainForm.UserName_LBL.Text)
+                End If
+
+                frmMainForm.AppProgressBar.Value += 1
+            Next
+
+            progressBarEnd()
+            MsgBox("Bonus emails successfully sent!", MsgBoxStyle.Information, "Information")
+        End Using
+    End Sub
+
+    Private Sub Bonus_Send_By(tbl_column As String, column_value As String)
+        Dim payDate As DateTime = DateTime.Parse(cbPaydateBunos.Text)
+
+        Dim query As String = $"
+        SELECT DISTINCT R.BIO_NO AS BIOMETRIC_ID,
+               B.LASTNAME || ', ' || B.FIRSTNAME ||
+               CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END ||
+               CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+        FROM RECORDED_ALLOW_DEDUC R
+        INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
+        WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
+          AND R.TRANSAC_NAME = 'ALLOWANCE'
+          AND UPPER(R.CATEGORY) LIKE '%LOYALTY%'
+          AND COALESCE(R.BONUS_EMAIL_SENT, 0) = 0
+          AND B.{tbl_column} = '{column_value}'
+          AND NOT EXISTS (
+              SELECT 1 FROM USER_ACCESSIBILITY UA
+              WHERE UA.COMPANY = B.COMPANY AND UA.USERID = {userID}
+          )
+        ORDER BY R.BIO_NO;"
+
+        Using ds As DataSet = LoadSQL(query, "RECORDED_ALLOW_DEDUC")
+            If ds.Tables(0).Rows.Count = 0 Then
+                MsgBox("All bonus emails have been sent already (or no records found)!", MsgBoxStyle.Information, "Information")
+                Exit Sub
+            End If
+
+            progressBarStart(ds.Tables(0).Rows.Count)
+
+            For Each dr As DataRow In ds.Tables(0).Rows
+                Dim bioId As String = dr("BIOMETRIC_ID").ToString()
+                Dim fullName As String = dr("FULLNAME").ToString()
+
+                Dim recipient As String = GetEmail_recipient(bioId).Trim
+                If Not Regex.IsMatch(recipient, "\A[\w\.-]+@[\w\.-]+\.\w{2,}\Z", RegexOptions.IgnoreCase) Then
+                    MsgBox(fullName & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
+                    frmMainForm.AppProgressBar.Value += 1
+                    Continue For
+                End If
+
+                If LoadBonusSlip(bioId, cbPaydateBunos.Text) Then
+                    Dim pdfBytes As Byte() = rptBunos.LocalReport.Render("PDF")
+
+                    Send_Email(
+                    byteViewer:=pdfBytes,
+                    recipient_Email:=recipient,
+                    recipient_Name:=fullName,
+                    paydate:=payDate.ToString("MMMM dd, yyyy"),
+                    BodyText:=rbBodyTextBonus.Text,
+                    subjectt:=$"LOYALTY & PERFORMANCE BONUS - {payDate:MMMM dd, yyyy}",
+                    bio_no:=bioId,
+                    payrollDate:=cbPaydateBunos.Text,
+                    isBonus:=True
+                )
+
+                    SaveLogs($"BONUS SLIP EMAILED TO {fullName}({bioId}), Payroll({payDate:MMM dd, yyyy})", frmMainForm.UserName_LBL.Text)
+                End If
+
+                frmMainForm.AppProgressBar.Value += 1
+            Next
+
+            progressBarEnd()
+            MsgBox("Bonus emails successfully sent!", MsgBoxStyle.Information, "Information")
+        End Using
+    End Sub
+    Private Sub btnPrintBunos_Click(sender As Object, e As EventArgs) Handles btnPrintBunos.Click
+        Dim datee As DateTime
+        If cbPaydateBunos.SelectedIndex < 0 OrElse Not DateTime.TryParse(cbPaydateBunos.Text, datee) Then
+            MsgBox("Please Select Payroll.", MsgBoxStyle.Exclamation, "INVALID")
+            Exit Sub
+        End If
+
+        If rbAllBonus.Checked OrElse rbActiveEmployeeBonus.Checked Then
+            Bonus_Print_PDF(rbActiveEmployeeBonus.Checked)
+
+        ElseIf rbPerCompanyBonus.Checked Then
+            If cbCompanyBonus.SelectedIndex >= 0 Then
+                Bonus_Print_PDF(False, "COMPANY", cbCompanyBonus.Text)
+            Else
+                MsgBox("Please Select Company.", MsgBoxStyle.Exclamation, "INVALID")
+            End If
+
+        ElseIf rbPerBranchBonus.Checked Then
+            If cbBranchBonus.SelectedIndex >= 0 Then
+                Bonus_Print_PDF(False, "BRANCHCODE", cbBranchBonus.Text)
+            Else
+                MsgBox("Please Select Branch.", MsgBoxStyle.Exclamation, "INVALID")
+            End If
+
+        Else
+            If txtEmployeeBonus.Tag IsNot Nothing AndAlso txtEmployeeBonus.Tag.ToString() <> "" Then
+                Bonus_Print_PDF(False, "BIOMETRICID", txtEmployeeBonus.Tag.ToString())
+            Else
+                MsgBox("Please Select Employee.", MsgBoxStyle.Exclamation, "INVALID")
+            End If
+        End If
+    End Sub
+
+    Private Sub Bonus_Print_PDF(allActive As Boolean, Optional tbl_column As String = "", Optional column_value As String = "")
+        Dim payDate As DateTime = DateTime.Parse(cbPaydateBunos.Text)
+        Dim activeFilter As String = If(allActive, "AND B.EMP_STATUS <> 'INACTIVE'", "")
+        Dim colFilter As String = If(tbl_column <> "", $"AND B.{tbl_column} = '{column_value}'", "")
+
+        Dim query As String = $"
+            SELECT DISTINCT R.BIO_NO AS BIOMETRIC_ID,
+                   B.LASTNAME || ', ' || B.FIRSTNAME ||
+                   CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END ||
+                   CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+            FROM RECORDED_ALLOW_DEDUC R
+            INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
+            WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
+              AND R.TRANSAC_NAME = 'ALLOWANCE'
+              AND UPPER(R.CATEGORY) LIKE '%LOYALTY%'
+              {activeFilter}
+              {colFilter}
+              AND NOT EXISTS (
+                  SELECT 1 FROM USER_ACCESSIBILITY UA
+                  WHERE UA.COMPANY = B.COMPANY AND UA.USERID = {userID}
+              )
+            ORDER BY R.BIO_NO;"
+
+        Using ds As DataSet = LoadSQL(query, "RECORDED_ALLOW_DEDUC")
+            If ds.Tables(0).Rows.Count = 0 Then
+                MsgBox("No Loyalty & Performance Bonus records found.", MsgBoxStyle.Information, "Information")
+                Exit Sub
+            End If
+
+            Using fbd As New FolderBrowserDialog()
+                fbd.Description = "Select folder to save individual Bonus Slips"
+                If fbd.ShowDialog() <> DialogResult.OK Then Exit Sub
+
+                Dim folderPath As String = Path.Combine(fbd.SelectedPath, $"BonusSlips_{payDate:MMddyyyy}")
+                If Not Directory.Exists(folderPath) Then Directory.CreateDirectory(folderPath)
+
+                progressBarStart(ds.Tables(0).Rows.Count)
+
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    Dim bioId As String = dr("BIOMETRIC_ID").ToString()
+                    Dim fullName As String = dr("FULLNAME").ToString()
+
+                    If LoadBonusSlip(bioId, cbPaydateBunos.Text) Then
+                        Dim pdfBytes As Byte() = rptBunos.LocalReport.Render("PDF")
+                        Dim safeName As String = String.Concat(fullName.Split(Path.GetInvalidFileNameChars()))
+                        Dim filePath As String = Path.Combine(folderPath, $"{safeName}_Bonus.pdf")
+                        File.WriteAllBytes(filePath, pdfBytes)
+                    End If
+
+                    frmMainForm.AppProgressBar.Value += 1
+                Next
+
+                progressBarEnd()
+                MessageBox.Show("All bonus slips saved successfully!", "Done", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            End Using
+        End Using
     End Sub
 
     '====================================================== PAYSLIP ==========================================================
@@ -1369,31 +1721,76 @@ Public Class frmPayout
             Dim rds_attendance As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet2", dt_attendance)
             ReportViewer_payslip.LocalReport.DataSources.Add(rds_attendance)
 
-            '============================================ EMPLOYEE ALLOWANCES ================================================ 
+            ''============================================ EMPLOYEE ALLOWANCES (KASALI ANG LOYALTY) ================================================ 
+            'Dim dt_allowance As New DataTable()
+            'With dt_allowance
+            '    .Columns.Add("CATEGORY")
+            '    .Columns.Add("AMOUNT")
+            'End With
+
+            'If isExist_String("RECORDED_ALLOW_DEDUC", $"WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' AND TRANSAC_NAME = 'ALLOWANCE'") Then
+
+            '    Dim mysql_1 As String = $"select AMOUNT, CATEGORY from RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' AND TRANSAC_NAME = 'ALLOWANCE'"
+
+            '    TestingScript_String(mysql_1)
+            '    Using ds3 As DataSet = LoadSQL(mysql_1, "RECORDED_ALLOW_DEDUC")
+            '        If ds3.Tables(0).Rows.Count > 0 Then
+            '            For Each dr In ds3.Tables(0).Rows
+            '                With dr
+            '                    Dim amountt As Double = .item("AMOUNT")
+
+            '                    dt_allowance.Rows.Add(.item("CATEGORY"), amountt.ToString(”N”))
+            '                End With
+            '            Next
+            '        End If
+            '    End Using
+            'End If
+
+            'Dim rds_allowance As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet3", dt_allowance)
+            'ReportViewer_payslip.LocalReport.DataSources.Add(rds_allowance)
+
+            '============================================ EMPLOYEE ALLOWANCES (HINDI KASALI ANG LOYALTY) ================================================ 
             Dim dt_allowance As New DataTable()
             With dt_allowance
                 .Columns.Add("CATEGORY")
                 .Columns.Add("AMOUNT")
             End With
 
+            Dim nonBonusAllowance As Double = 0
+            Dim excludedBonus As Double = 0
+
             If isExist_String("RECORDED_ALLOW_DEDUC", $"WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' AND TRANSAC_NAME = 'ALLOWANCE'") Then
 
-                Dim mysql_1 As String = $"select AMOUNT, CATEGORY from RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' AND TRANSAC_NAME = 'ALLOWANCE'"
+                Dim mysql_1 As String = $"SELECT AMOUNT, CATEGORY FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' AND TRANSAC_NAME = 'ALLOWANCE'"
 
                 TestingScript_String(mysql_1)
                 Using ds3 As DataSet = LoadSQL(mysql_1, "RECORDED_ALLOW_DEDUC")
                     If ds3.Tables(0).Rows.Count > 0 Then
                         For Each dr In ds3.Tables(0).Rows
-                            With dr
-                                Dim amountt As Double = .item("AMOUNT")
+                            Dim cat As String = dr("CATEGORY").ToString()
+                            Dim amountt As Double = CDbl(dr("AMOUNT"))
 
-                                dt_allowance.Rows.Add(.item("CATEGORY"), amountt.ToString(”N”))
-                            End With
+                            If cat.ToUpper().Contains("LOYALTY") Then
+                                excludedBonus += amountt
+                            Else
+                                nonBonusAllowance += amountt
+                                dt_allowance.Rows.Add(cat, amountt.ToString("N"))
+                            End If
                         Next
                     End If
                 End Using
             End If
 
+            ' Ibawas ang bonus sa displayed Total Allowance at Net Pay kung kasama ito sa PAYROLL_PAYOUT
+            If excludedBonus > 0 AndAlso total_Allowance >= (nonBonusAllowance + excludedBonus) Then
+                total_Allowance -= excludedBonus
+                If dt_attendance.Rows.Count > 0 Then
+                    Dim currentNet As Decimal = CDec(dt_attendance.Rows(0)("NET_PAY"))
+                    dt_attendance.Rows(0)("NET_PAY") = (currentNet - CDec(excludedBonus)).ToString("N")
+                End If
+            End If
+
+            ' --- IDAGDAG ITO PARA HINDI MAG-ERROR ANG PAYSLIP ---
             Dim rds_allowance As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet3", dt_allowance)
             ReportViewer_payslip.LocalReport.DataSources.Add(rds_allowance)
 
@@ -1496,6 +1893,13 @@ Public Class frmPayout
                 Name_TXT.Tag = .EMP_ID
                 paydate_ = paydatee
                 TabControl1.SelectedIndex = 1
+            ElseIf tabName = "BONUS" Then
+                cbPaydateBunos.Text = paydatee
+                txtEmployeeBonus.Text = .Fullname
+                txtEmployeeBonus.Tag = .BiometricID
+                txtEmailBonus.Text = .EmailAdd
+                rbPerEmployeeBonus.Checked = True
+                TabControl1.SelectedIndex = 3
             Else
                 Payslip_paydate_Combo.Text = paydatee
                 Employee_TXT.Text = .Fullname
@@ -1509,4 +1913,69 @@ Public Class frmPayout
         End With
     End Sub
 
+    Public Function LoadBonusSlip(biometricID As String, paydatee As String) As Boolean
+        rptBunos.LocalReport.DataSources.Clear()
+
+        Dim date_pay As DateTime = Convert.ToDateTime(paydatee)
+
+        Try
+            Dim dt_bonus As New DataTable()
+            With dt_bonus
+                .Columns.Add("BIOMETRIC_ID", GetType(String))
+                .Columns.Add("COMPLETE_NAME", GetType(String))
+                .Columns.Add("EMP_POSITION", GetType(String))
+                .Columns.Add("COMPANY", GetType(String))
+                .Columns.Add("BRANCH", GetType(String))
+                .Columns.Add("CATEGORY", GetType(String))
+                .Columns.Add("AMOUNT", GetType(Decimal))
+                .Columns.Add("PAYDATE", GetType(String))
+            End With
+
+            Dim sql As String = $"
+            SELECT 
+                B.BIOMETRICID,
+                B.LASTNAME || ', ' || B.FIRSTNAME ||
+                CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END ||
+                CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME,
+                COALESCE(B.EMP_POSITION, '') AS EMP_POSITION,
+                COALESCE(B.COMPANY, '') AS COMPANY,
+                COALESCE(NULLIF(B.BRANCHCODE, ''), NULLIF(B.HO_CATEGORY, ''), B.PHOTO_CATEGORY, '') AS BRANCH,
+                R.CATEGORY,
+                R.AMOUNT
+            FROM RECORDED_ALLOW_DEDUC R
+            INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
+            WHERE R.BIO_NO = '{biometricID}'
+              AND R.PAYDATE = '{date_pay:yyyy-MM-dd}'
+              AND R.TRANSAC_NAME = 'ALLOWANCE'
+              AND R.CATEGORY = 'Loyalty & Performance Bonus {date_pay.Year}';"
+
+            TestingScript_String(sql)
+            Using ds As DataSet = LoadSQL(sql, "RECORDED_ALLOW_DEDUC")
+                If ds.Tables(0).Rows.Count = 0 Then Return False
+
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    dt_bonus.Rows.Add(
+                    dr("BIOMETRICID").ToString(),
+                    dr("FULLNAME").ToString(),
+                    dr("EMP_POSITION").ToString(),
+                    dr("COMPANY").ToString(),
+                    dr("BRANCH").ToString(),
+                    dr("CATEGORY").ToString(),
+                    CDec(dr("AMOUNT")),
+                    date_pay.ToString("MMMM dd, yyyy")
+                )
+                Next
+            End Using
+
+            Dim rds_bonus As New ReportDataSource("DataSetBonus", dt_bonus)
+            rptBunos.LocalReport.DataSources.Add(rds_bonus)
+            rptBunos.RefreshReport()
+
+            Return True
+
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Return False
+        End Try
+    End Function
 End Class

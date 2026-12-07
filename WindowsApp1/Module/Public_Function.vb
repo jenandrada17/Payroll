@@ -261,46 +261,40 @@ Module Public_Function
 
 #End Region
 
-    'Friend Sub Send_Email(byteViewer As Byte(), recipient_Email As String, recipient_Name As String, paydate As String, BodyText As String, subjectt As String)
-    '    Console.WriteLine(recipient_Email)
-    'End Sub
-
-    'Friend Sub Send_Email(byteViewer As Byte(), recipient_Email As String, recipient_Name As String, paydate As String, BodyText As String, subjectt As String, Optional bio_no As String = "", Optional payrollDate As String = "")
+    'Friend Sub Send_Email(byteViewer As Byte(), recipient_Email As String, recipient_Name As String, paydate As String, BodyText As String, subjectt As String, Optional bio_no As String = "", Optional payrollDate As String = "", Optional isBonus As Boolean = False)
     '    Try
-
     '        Dim email As String = GetEmail()
     '        Dim password As String = GetPassword()
 
-    '        Dim Smtp_Server As New SmtpClient
-    '        Dim e_mail As New MailMessage()
-    '        Smtp_Server.UseDefaultCredentials = False
-    '        Smtp_Server.Credentials = New Net.NetworkCredential(email, password)
-    '        Smtp_Server.Port = 587
-    '        Smtp_Server.EnableSsl = True
-    '        Smtp_Server.Host = "smtp.gmail.com"
+    '        Using smtpClient As New SmtpClient("smtp.gmail.com", 587)
+    '            smtpClient.UseDefaultCredentials = False
+    '            smtpClient.Credentials = New Net.NetworkCredential(email, password)
+    '            smtpClient.EnableSsl = True
 
-    '        e_mail = New MailMessage()
-    '        e_mail.From = New MailAddress(email)
-    '        e_mail.To.Add(recipient_Email)
-    '        e_mail.Subject = subjectt
-    '        e_mail.IsBodyHtml = False
+    '            Using mail As New MailMessage(email, recipient_Email)
+    '                mail.Subject = subjectt
+    '                mail.IsBodyHtml = False
+    '                mail.Body = BodyText
 
-    '        Dim memoryStream = New MemoryStream(byteViewer)
-    '        memoryStream.Seek(0, SeekOrigin.Begin)
+    '                Using memoryStream As New MemoryStream(byteViewer)
+    '                    memoryStream.Seek(0, SeekOrigin.Begin)
+    '                    Dim attachment = New Attachment(memoryStream, recipient_Name & ".pdf", "application/pdf")
+    '                    mail.Attachments.Add(attachment)
 
-    '        Dim attachment = New Attachment(memoryStream, recipient_Name & ".pdf")
-    '        e_mail.Attachments.Add(attachment)
-
-    '        e_mail.Body = BodyText
-    '        Smtp_Server.Send(e_mail)
+    '                    smtpClient.Send(mail)
+    '                    'Thread.Sleep(3000) ' Delay to avoid throttling or connection issues
+    '                End Using
+    '            End Using
+    '        End Using
 
     '        If bio_no <> "" Then UpdateEMAIL_SENT(bio_no, payrollDate)
-    '    Catch error_t As Exception
-    '        MsgBox(error_t.ToString)
+
+    '    Catch ex As Exception
+    '        MsgBox("Error sending to " & recipient_Email & vbCrLf & ex.Message, MsgBoxStyle.Critical, "Email Error")
     '    End Try
     'End Sub
 
-    Friend Sub Send_Email(byteViewer As Byte(), recipient_Email As String, recipient_Name As String, paydate As String, BodyText As String, subjectt As String, Optional bio_no As String = "", Optional payrollDate As String = "")
+    Friend Sub Send_Email(byteViewer As Byte(), recipient_Email As String, recipient_Name As String, paydate As String, BodyText As String, subjectt As String, Optional bio_no As String = "", Optional payrollDate As String = "", Optional isBonus As Boolean = False)
         Try
             Dim email As String = GetEmail()
             Dim password As String = GetPassword()
@@ -315,18 +309,28 @@ Module Public_Function
                     mail.IsBodyHtml = False
                     mail.Body = BodyText
 
+                    Dim fileName As String = If(isBonus, $"{recipient_Name} - Loyalty & Performance Bonus.pdf", $"{recipient_Name}.pdf")
+
                     Using memoryStream As New MemoryStream(byteViewer)
                         memoryStream.Seek(0, SeekOrigin.Begin)
-                        Dim attachment = New Attachment(memoryStream, recipient_Name & ".pdf", "application/pdf")
+                        Dim attachment = New Attachment(memoryStream, fileName, "application/pdf")
                         mail.Attachments.Add(attachment)
 
                         smtpClient.Send(mail)
-                        'Thread.Sleep(3000) ' Delay to avoid throttling or connection issues
                     End Using
                 End Using
             End Using
 
-            If bio_no <> "" Then UpdateEMAIL_SENT(bio_no, payrollDate)
+            If bio_no <> "" Then
+                If isBonus Then
+                    Dim pDate As String = Convert.ToDateTime(payrollDate).ToString("yyyy-MM-dd")
+                    RunCommand($"UPDATE RECORDED_ALLOW_DEDUC SET BONUS_EMAIL_SENT = 1 
+                                 WHERE BIO_NO = '{bio_no}' AND PAYDATE = '{pDate}' 
+                                 AND TRANSAC_NAME = 'ALLOWANCE' AND UPPER(CATEGORY) LIKE '%LOYALTY%';")
+                Else
+                    UpdateEMAIL_SENT(bio_no, payrollDate)
+                End If
+            End If
 
         Catch ex As Exception
             MsgBox("Error sending to " & recipient_Email & vbCrLf & ex.Message, MsgBoxStyle.Critical, "Email Error")

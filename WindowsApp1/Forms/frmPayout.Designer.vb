@@ -22,17 +22,15 @@ Partial Class frmPayout
     'Do not modify it using the code editor.
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
-        Dim DataGridViewCellStyle1 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle3 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle4 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle5 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle2 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle6 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle9 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle10 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle11 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle7 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
-        Dim DataGridViewCellStyle8 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle82 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle84 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle85 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle83 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle86 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle89 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle90 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle87 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle88 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Me.GroupBox6 = New System.Windows.Forms.GroupBox()
         Me.Label41 = New System.Windows.Forms.Label()
         Me.RateFixNo_RB = New System.Windows.Forms.RadioButton()
@@ -202,6 +200,29 @@ Partial Class frmPayout
         Me.All_RadioB = New System.Windows.Forms.RadioButton()
         Me.Label21 = New System.Windows.Forms.Label()
         Me.Payslip_paydate_Combo = New System.Windows.Forms.ComboBox()
+        Me.TabPage3 = New System.Windows.Forms.TabPage()
+        Me.btnPrintBunos = New System.Windows.Forms.Button()
+        Me.rbActiveEmployeeBonus = New System.Windows.Forms.RadioButton()
+        Me.rbPerCompanyBonus = New System.Windows.Forms.RadioButton()
+        Me.FlowLayoutPanel2 = New System.Windows.Forms.FlowLayoutPanel()
+        Me.Branch_groupBunos = New System.Windows.Forms.GroupBox()
+        Me.cbBranchBonus = New System.Windows.Forms.ComboBox()
+        Me.Company_groupBunos = New System.Windows.Forms.GroupBox()
+        Me.cbCompanyBonus = New System.Windows.Forms.ComboBox()
+        Me.Employee_GroupBonus = New System.Windows.Forms.GroupBox()
+        Me.btnEmpPreviewBonus = New System.Windows.Forms.Button()
+        Me.txtEmailBonus = New System.Windows.Forms.TextBox()
+        Me.txtEmployeeBonus = New System.Windows.Forms.TextBox()
+        Me.btnEmpSelectBonus = New System.Windows.Forms.Button()
+        Me.Label40 = New System.Windows.Forms.Label()
+        Me.rbBodyTextBonus = New System.Windows.Forms.RichTextBox()
+        Me.btnSendBonus = New System.Windows.Forms.Button()
+        Me.rptBunos = New Microsoft.Reporting.WinForms.ReportViewer()
+        Me.rbPerEmployeeBonus = New System.Windows.Forms.RadioButton()
+        Me.rbPerBranchBonus = New System.Windows.Forms.RadioButton()
+        Me.rbAllBonus = New System.Windows.Forms.RadioButton()
+        Me.Label57 = New System.Windows.Forms.Label()
+        Me.cbPaydateBunos = New System.Windows.Forms.ComboBox()
         Me.GroupBox6.SuspendLayout()
         Me.GroupBox1.SuspendLayout()
         Me.GroupBox4.SuspendLayout()
@@ -220,6 +241,11 @@ Partial Class frmPayout
         Me.Branch_group.SuspendLayout()
         Me.Company_group.SuspendLayout()
         Me.Employee_GroupB.SuspendLayout()
+        Me.TabPage3.SuspendLayout()
+        Me.FlowLayoutPanel2.SuspendLayout()
+        Me.Branch_groupBunos.SuspendLayout()
+        Me.Company_groupBunos.SuspendLayout()
+        Me.Employee_GroupBonus.SuspendLayout()
         Me.SuspendLayout()
         '
         'GroupBox6
@@ -927,6 +953,7 @@ Partial Class frmPayout
         Me.TabControl1.Controls.Add(Me.TabPage2)
         Me.TabControl1.Controls.Add(Me.TabPage1)
         Me.TabControl1.Controls.Add(Me.TabPage4)
+        Me.TabControl1.Controls.Add(Me.TabPage3)
         Me.TabControl1.Font = New System.Drawing.Font("Dubai", 14.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.TabControl1.Location = New System.Drawing.Point(7, 8)
         Me.TabControl1.Name = "TabControl1"
@@ -1309,7 +1336,7 @@ Partial Class frmPayout
         Me.Additional_Panel.Controls.Add(Me.Label37)
         Me.Additional_Panel.Location = New System.Drawing.Point(106, 489)
         Me.Additional_Panel.Name = "Additional_Panel"
-        Me.Additional_Panel.Size = New System.Drawing.Size(339, 114)
+        Me.Additional_Panel.Size = New System.Drawing.Size(375, 114)
         Me.Additional_Panel.TabIndex = 88
         Me.Additional_Panel.Visible = False
         '
@@ -1319,7 +1346,7 @@ Partial Class frmPayout
         Me.cbCategoryAdd.FormattingEnabled = True
         Me.cbCategoryAdd.Location = New System.Drawing.Point(77, 34)
         Me.cbCategoryAdd.Name = "cbCategoryAdd"
-        Me.cbCategoryAdd.Size = New System.Drawing.Size(186, 30)
+        Me.cbCategoryAdd.Size = New System.Drawing.Size(220, 30)
         Me.cbCategoryAdd.TabIndex = 91
         '
         'AmountAdd_TXT
@@ -1327,7 +1354,7 @@ Partial Class frmPayout
         Me.AmountAdd_TXT.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.AmountAdd_TXT.Location = New System.Drawing.Point(77, 68)
         Me.AmountAdd_TXT.Name = "AmountAdd_TXT"
-        Me.AmountAdd_TXT.Size = New System.Drawing.Size(185, 29)
+        Me.AmountAdd_TXT.Size = New System.Drawing.Size(219, 29)
         Me.AmountAdd_TXT.TabIndex = 39
         '
         'CancelAdd_BTN
@@ -1335,7 +1362,7 @@ Partial Class frmPayout
         Me.CancelAdd_BTN.BackColor = System.Drawing.Color.Khaki
         Me.CancelAdd_BTN.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.CancelAdd_BTN.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.CancelAdd_BTN.Location = New System.Drawing.Point(274, 35)
+        Me.CancelAdd_BTN.Location = New System.Drawing.Point(303, 35)
         Me.CancelAdd_BTN.Name = "CancelAdd_BTN"
         Me.CancelAdd_BTN.Size = New System.Drawing.Size(58, 28)
         Me.CancelAdd_BTN.TabIndex = 90
@@ -1347,7 +1374,7 @@ Partial Class frmPayout
         Me.SaveAdd_BTN.BackColor = System.Drawing.Color.BurlyWood
         Me.SaveAdd_BTN.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.SaveAdd_BTN.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.SaveAdd_BTN.Location = New System.Drawing.Point(274, 68)
+        Me.SaveAdd_BTN.Location = New System.Drawing.Point(303, 68)
         Me.SaveAdd_BTN.Name = "SaveAdd_BTN"
         Me.SaveAdd_BTN.Size = New System.Drawing.Size(58, 28)
         Me.SaveAdd_BTN.TabIndex = 40
@@ -1368,7 +1395,7 @@ Partial Class frmPayout
         '
         Me.TransacAdd_lbl.AutoSize = True
         Me.TransacAdd_lbl.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.TransacAdd_lbl.Location = New System.Drawing.Point(119, 6)
+        Me.TransacAdd_lbl.Location = New System.Drawing.Point(158, 6)
         Me.TransacAdd_lbl.Name = "TransacAdd_lbl"
         Me.TransacAdd_lbl.Size = New System.Drawing.Size(74, 25)
         Me.TransacAdd_lbl.TabIndex = 86
@@ -1388,7 +1415,7 @@ Partial Class frmPayout
         '
         Me.Label37.AutoSize = True
         Me.Label37.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Label37.Location = New System.Drawing.Point(322, -1)
+        Me.Label37.Location = New System.Drawing.Point(351, -1)
         Me.Label37.Name = "Label37"
         Me.Label37.Size = New System.Drawing.Size(21, 25)
         Me.Label37.TabIndex = 0
@@ -1650,40 +1677,32 @@ Partial Class frmPayout
         Me.Allowance_grid.CausesValidation = False
         Me.Allowance_grid.CellBorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.None
         Me.Allowance_grid.ColumnHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None
-        DataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle1.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle1.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle1.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle1.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle1.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        DataGridViewCellStyle1.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
-        Me.Allowance_grid.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle1
+        DataGridViewCellStyle82.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle82.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle82.Font = New System.Drawing.Font("Dubai", 14.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle82.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle82.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle82.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle82.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
+        Me.Allowance_grid.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle82
         Me.Allowance_grid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.DisableResizing
         Me.Allowance_grid.ColumnHeadersVisible = False
         Me.Allowance_grid.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.grid_1, Me.grid_2})
-        DataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle3.BackColor = System.Drawing.SystemColors.Window
-        DataGridViewCellStyle3.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle3.ForeColor = System.Drawing.Color.Black
-        DataGridViewCellStyle3.SelectionBackColor = System.Drawing.Color.White
-        DataGridViewCellStyle3.SelectionForeColor = System.Drawing.Color.Black
-        DataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
-        Me.Allowance_grid.DefaultCellStyle = DataGridViewCellStyle3
+        DataGridViewCellStyle84.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle84.BackColor = System.Drawing.SystemColors.Window
+        DataGridViewCellStyle84.Font = New System.Drawing.Font("Dubai", 14.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle84.ForeColor = System.Drawing.Color.Black
+        DataGridViewCellStyle84.SelectionBackColor = System.Drawing.Color.White
+        DataGridViewCellStyle84.SelectionForeColor = System.Drawing.Color.Black
+        DataGridViewCellStyle84.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
+        Me.Allowance_grid.DefaultCellStyle = DataGridViewCellStyle84
         Me.Allowance_grid.Dock = System.Windows.Forms.DockStyle.Top
         Me.Allowance_grid.Location = New System.Drawing.Point(3, 36)
         Me.Allowance_grid.Name = "Allowance_grid"
         Me.Allowance_grid.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None
-        DataGridViewCellStyle4.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle4.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle4.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle4.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle4.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle4.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        DataGridViewCellStyle4.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
-        Me.Allowance_grid.RowHeadersDefaultCellStyle = DataGridViewCellStyle4
         Me.Allowance_grid.RowHeadersVisible = False
-        DataGridViewCellStyle5.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Allowance_grid.RowsDefaultCellStyle = DataGridViewCellStyle5
+        DataGridViewCellStyle85.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Allowance_grid.RowsDefaultCellStyle = DataGridViewCellStyle85
         Me.Allowance_grid.ScrollBars = System.Windows.Forms.ScrollBars.None
         Me.Allowance_grid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
         Me.Allowance_grid.Size = New System.Drawing.Size(400, 42)
@@ -1698,8 +1717,8 @@ Partial Class frmPayout
         '
         'grid_2
         '
-        DataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight
-        Me.grid_2.DefaultCellStyle = DataGridViewCellStyle2
+        DataGridViewCellStyle83.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight
+        Me.grid_2.DefaultCellStyle = DataGridViewCellStyle83
         Me.grid_2.HeaderText = "Amount"
         Me.grid_2.Name = "grid_2"
         '
@@ -1745,41 +1764,33 @@ Partial Class frmPayout
         Me.Deduction_grid.CausesValidation = False
         Me.Deduction_grid.CellBorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.None
         Me.Deduction_grid.ColumnHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None
-        DataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle6.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle6.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle6.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle6.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle6.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        DataGridViewCellStyle6.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
-        Me.Deduction_grid.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle6
+        DataGridViewCellStyle86.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle86.BackColor = System.Drawing.SystemColors.Control
+        DataGridViewCellStyle86.Font = New System.Drawing.Font("Dubai", 14.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle86.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle86.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle86.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle86.WrapMode = System.Windows.Forms.DataGridViewTriState.[False]
+        Me.Deduction_grid.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle86
         Me.Deduction_grid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.DisableResizing
         Me.Deduction_grid.ColumnHeadersVisible = False
         Me.Deduction_grid.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.DataGridViewTextBoxColumn1, Me.DataGridViewTextBoxColumn2, Me.Column1, Me.Deduc_BTN})
-        DataGridViewCellStyle9.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle9.BackColor = System.Drawing.SystemColors.Window
-        DataGridViewCellStyle9.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle9.ForeColor = System.Drawing.Color.Black
-        DataGridViewCellStyle9.SelectionBackColor = System.Drawing.Color.White
-        DataGridViewCellStyle9.SelectionForeColor = System.Drawing.Color.Black
-        DataGridViewCellStyle9.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
-        Me.Deduction_grid.DefaultCellStyle = DataGridViewCellStyle9
+        DataGridViewCellStyle89.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle89.BackColor = System.Drawing.SystemColors.Window
+        DataGridViewCellStyle89.Font = New System.Drawing.Font("Dubai", 14.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle89.ForeColor = System.Drawing.Color.Black
+        DataGridViewCellStyle89.SelectionBackColor = System.Drawing.Color.White
+        DataGridViewCellStyle89.SelectionForeColor = System.Drawing.Color.Black
+        DataGridViewCellStyle89.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.Deduction_grid.DefaultCellStyle = DataGridViewCellStyle89
         Me.Deduction_grid.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnKeystroke
         Me.Deduction_grid.Location = New System.Drawing.Point(3, 142)
         Me.Deduction_grid.Name = "Deduction_grid"
         Me.Deduction_grid.ReadOnly = True
         Me.Deduction_grid.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None
-        DataGridViewCellStyle10.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle10.BackColor = System.Drawing.SystemColors.Control
-        DataGridViewCellStyle10.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle10.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle10.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle10.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        DataGridViewCellStyle10.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
-        Me.Deduction_grid.RowHeadersDefaultCellStyle = DataGridViewCellStyle10
         Me.Deduction_grid.RowHeadersVisible = False
-        DataGridViewCellStyle11.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Deduction_grid.RowsDefaultCellStyle = DataGridViewCellStyle11
+        DataGridViewCellStyle90.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Deduction_grid.RowsDefaultCellStyle = DataGridViewCellStyle90
         Me.Deduction_grid.ScrollBars = System.Windows.Forms.ScrollBars.None
         Me.Deduction_grid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect
         Me.Deduction_grid.Size = New System.Drawing.Size(400, 36)
@@ -1787,8 +1798,8 @@ Partial Class frmPayout
         '
         'DataGridViewTextBoxColumn1
         '
-        DataGridViewCellStyle7.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
-        Me.DataGridViewTextBoxColumn1.DefaultCellStyle = DataGridViewCellStyle7
+        DataGridViewCellStyle87.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.DataGridViewTextBoxColumn1.DefaultCellStyle = DataGridViewCellStyle87
         Me.DataGridViewTextBoxColumn1.HeaderText = "Name"
         Me.DataGridViewTextBoxColumn1.Name = "DataGridViewTextBoxColumn1"
         Me.DataGridViewTextBoxColumn1.ReadOnly = True
@@ -1796,8 +1807,8 @@ Partial Class frmPayout
         '
         'DataGridViewTextBoxColumn2
         '
-        DataGridViewCellStyle8.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight
-        Me.DataGridViewTextBoxColumn2.DefaultCellStyle = DataGridViewCellStyle8
+        DataGridViewCellStyle88.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight
+        Me.DataGridViewTextBoxColumn2.DefaultCellStyle = DataGridViewCellStyle88
         Me.DataGridViewTextBoxColumn2.HeaderText = "Amount"
         Me.DataGridViewTextBoxColumn2.Name = "DataGridViewTextBoxColumn2"
         Me.DataGridViewTextBoxColumn2.ReadOnly = True
@@ -1900,7 +1911,7 @@ Partial Class frmPayout
         '
         Me.rbAllActive.AutoSize = True
         Me.rbAllActive.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.rbAllActive.Location = New System.Drawing.Point(104, 22)
+        Me.rbAllActive.Location = New System.Drawing.Point(101, 22)
         Me.rbAllActive.Name = "rbAllActive"
         Me.rbAllActive.Size = New System.Drawing.Size(137, 29)
         Me.rbAllActive.TabIndex = 109
@@ -1923,7 +1934,7 @@ Partial Class frmPayout
         '
         Me.Company_RadioB.AutoSize = True
         Me.Company_RadioB.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Company_RadioB.Location = New System.Drawing.Point(106, 57)
+        Me.Company_RadioB.Location = New System.Drawing.Point(103, 57)
         Me.Company_RadioB.Name = "Company_RadioB"
         Me.Company_RadioB.Size = New System.Drawing.Size(113, 29)
         Me.Company_RadioB.TabIndex = 107
@@ -2082,7 +2093,7 @@ Partial Class frmPayout
         '
         Me.Employee_RadioB.AutoSize = True
         Me.Employee_RadioB.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Employee_RadioB.Location = New System.Drawing.Point(266, 22)
+        Me.Employee_RadioB.Location = New System.Drawing.Point(263, 22)
         Me.Employee_RadioB.Name = "Employee_RadioB"
         Me.Employee_RadioB.Size = New System.Drawing.Size(114, 29)
         Me.Employee_RadioB.TabIndex = 101
@@ -2093,7 +2104,7 @@ Partial Class frmPayout
         '
         Me.Branch_RadioB.AutoSize = True
         Me.Branch_RadioB.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Branch_RadioB.Location = New System.Drawing.Point(266, 57)
+        Me.Branch_RadioB.Location = New System.Drawing.Point(263, 57)
         Me.Branch_RadioB.Name = "Branch_RadioB"
         Me.Branch_RadioB.Size = New System.Drawing.Size(97, 29)
         Me.Branch_RadioB.TabIndex = 100
@@ -2105,7 +2116,7 @@ Partial Class frmPayout
         Me.All_RadioB.AutoSize = True
         Me.All_RadioB.Checked = True
         Me.All_RadioB.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.All_RadioB.Location = New System.Drawing.Point(11, 22)
+        Me.All_RadioB.Location = New System.Drawing.Point(8, 22)
         Me.All_RadioB.Name = "All_RadioB"
         Me.All_RadioB.Size = New System.Drawing.Size(45, 29)
         Me.All_RadioB.TabIndex = 99
@@ -2132,6 +2143,266 @@ Partial Class frmPayout
         Me.Payslip_paydate_Combo.Name = "Payslip_paydate_Combo"
         Me.Payslip_paydate_Combo.Size = New System.Drawing.Size(226, 33)
         Me.Payslip_paydate_Combo.TabIndex = 97
+        '
+        'TabPage3
+        '
+        Me.TabPage3.Controls.Add(Me.btnPrintBunos)
+        Me.TabPage3.Controls.Add(Me.rbActiveEmployeeBonus)
+        Me.TabPage3.Controls.Add(Me.rbPerCompanyBonus)
+        Me.TabPage3.Controls.Add(Me.FlowLayoutPanel2)
+        Me.TabPage3.Controls.Add(Me.Label40)
+        Me.TabPage3.Controls.Add(Me.rbBodyTextBonus)
+        Me.TabPage3.Controls.Add(Me.btnSendBonus)
+        Me.TabPage3.Controls.Add(Me.rptBunos)
+        Me.TabPage3.Controls.Add(Me.rbPerEmployeeBonus)
+        Me.TabPage3.Controls.Add(Me.rbPerBranchBonus)
+        Me.TabPage3.Controls.Add(Me.rbAllBonus)
+        Me.TabPage3.Controls.Add(Me.Label57)
+        Me.TabPage3.Controls.Add(Me.cbPaydateBunos)
+        Me.TabPage3.Location = New System.Drawing.Point(4, 41)
+        Me.TabPage3.Name = "TabPage3"
+        Me.TabPage3.Padding = New System.Windows.Forms.Padding(3)
+        Me.TabPage3.Size = New System.Drawing.Size(1142, 611)
+        Me.TabPage3.TabIndex = 4
+        Me.TabPage3.Text = "     Bonus     "
+        Me.TabPage3.UseVisualStyleBackColor = True
+        '
+        'btnPrintBunos
+        '
+        Me.btnPrintBunos.BackColor = System.Drawing.Color.MistyRose
+        Me.btnPrintBunos.FlatStyle = System.Windows.Forms.FlatStyle.Flat
+        Me.btnPrintBunos.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.btnPrintBunos.Location = New System.Drawing.Point(316, 145)
+        Me.btnPrintBunos.Name = "btnPrintBunos"
+        Me.btnPrintBunos.Size = New System.Drawing.Size(124, 37)
+        Me.btnPrintBunos.TabIndex = 124
+        Me.btnPrintBunos.Text = "Saved as PDF"
+        Me.btnPrintBunos.UseVisualStyleBackColor = False
+        '
+        'rbActiveEmployeeBonus
+        '
+        Me.rbActiveEmployeeBonus.AutoSize = True
+        Me.rbActiveEmployeeBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.rbActiveEmployeeBonus.Location = New System.Drawing.Point(99, 22)
+        Me.rbActiveEmployeeBonus.Name = "rbActiveEmployeeBonus"
+        Me.rbActiveEmployeeBonus.Size = New System.Drawing.Size(137, 29)
+        Me.rbActiveEmployeeBonus.TabIndex = 123
+        Me.rbActiveEmployeeBonus.Text = "Active Employees"
+        Me.rbActiveEmployeeBonus.UseVisualStyleBackColor = True
+        '
+        'rbPerCompanyBonus
+        '
+        Me.rbPerCompanyBonus.AutoSize = True
+        Me.rbPerCompanyBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.rbPerCompanyBonus.Location = New System.Drawing.Point(101, 57)
+        Me.rbPerCompanyBonus.Name = "rbPerCompanyBonus"
+        Me.rbPerCompanyBonus.Size = New System.Drawing.Size(113, 29)
+        Me.rbPerCompanyBonus.TabIndex = 121
+        Me.rbPerCompanyBonus.Text = "Per Company"
+        Me.rbPerCompanyBonus.UseVisualStyleBackColor = True
+        '
+        'FlowLayoutPanel2
+        '
+        Me.FlowLayoutPanel2.Controls.Add(Me.Branch_groupBunos)
+        Me.FlowLayoutPanel2.Controls.Add(Me.Company_groupBunos)
+        Me.FlowLayoutPanel2.Controls.Add(Me.Employee_GroupBonus)
+        Me.FlowLayoutPanel2.Location = New System.Drawing.Point(10, 213)
+        Me.FlowLayoutPanel2.Name = "FlowLayoutPanel2"
+        Me.FlowLayoutPanel2.Size = New System.Drawing.Size(430, 295)
+        Me.FlowLayoutPanel2.TabIndex = 120
+        '
+        'Branch_groupBunos
+        '
+        Me.Branch_groupBunos.Controls.Add(Me.cbBranchBonus)
+        Me.Branch_groupBunos.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Branch_groupBunos.Location = New System.Drawing.Point(3, 3)
+        Me.Branch_groupBunos.Name = "Branch_groupBunos"
+        Me.Branch_groupBunos.Size = New System.Drawing.Size(416, 74)
+        Me.Branch_groupBunos.TabIndex = 75
+        Me.Branch_groupBunos.TabStop = False
+        Me.Branch_groupBunos.Text = "Per Branch"
+        Me.Branch_groupBunos.Visible = False
+        '
+        'cbBranchBonus
+        '
+        Me.cbBranchBonus.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cbBranchBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cbBranchBonus.FormattingEnabled = True
+        Me.cbBranchBonus.Location = New System.Drawing.Point(11, 28)
+        Me.cbBranchBonus.Name = "cbBranchBonus"
+        Me.cbBranchBonus.Size = New System.Drawing.Size(319, 33)
+        Me.cbBranchBonus.TabIndex = 8
+        '
+        'Company_groupBunos
+        '
+        Me.Company_groupBunos.Controls.Add(Me.cbCompanyBonus)
+        Me.Company_groupBunos.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Company_groupBunos.Location = New System.Drawing.Point(3, 83)
+        Me.Company_groupBunos.Name = "Company_groupBunos"
+        Me.Company_groupBunos.Size = New System.Drawing.Size(416, 74)
+        Me.Company_groupBunos.TabIndex = 76
+        Me.Company_groupBunos.TabStop = False
+        Me.Company_groupBunos.Text = "Per Company"
+        Me.Company_groupBunos.Visible = False
+        '
+        'cbCompanyBonus
+        '
+        Me.cbCompanyBonus.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cbCompanyBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cbCompanyBonus.FormattingEnabled = True
+        Me.cbCompanyBonus.Items.AddRange(New Object() {"PHOTO", "P&G UY", "DALTON", "PERFECOM", "HEAD OFFICE"})
+        Me.cbCompanyBonus.Location = New System.Drawing.Point(11, 28)
+        Me.cbCompanyBonus.Name = "cbCompanyBonus"
+        Me.cbCompanyBonus.Size = New System.Drawing.Size(319, 33)
+        Me.cbCompanyBonus.TabIndex = 8
+        '
+        'Employee_GroupBonus
+        '
+        Me.Employee_GroupBonus.Controls.Add(Me.btnEmpPreviewBonus)
+        Me.Employee_GroupBonus.Controls.Add(Me.txtEmailBonus)
+        Me.Employee_GroupBonus.Controls.Add(Me.txtEmployeeBonus)
+        Me.Employee_GroupBonus.Controls.Add(Me.btnEmpSelectBonus)
+        Me.Employee_GroupBonus.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Employee_GroupBonus.Location = New System.Drawing.Point(3, 163)
+        Me.Employee_GroupBonus.Name = "Employee_GroupBonus"
+        Me.Employee_GroupBonus.Size = New System.Drawing.Size(416, 119)
+        Me.Employee_GroupBonus.TabIndex = 88
+        Me.Employee_GroupBonus.TabStop = False
+        Me.Employee_GroupBonus.Text = "Per Employee"
+        Me.Employee_GroupBonus.Visible = False
+        '
+        'btnEmpPreviewBonus
+        '
+        Me.btnEmpPreviewBonus.Location = New System.Drawing.Point(336, 73)
+        Me.btnEmpPreviewBonus.Name = "btnEmpPreviewBonus"
+        Me.btnEmpPreviewBonus.Size = New System.Drawing.Size(62, 35)
+        Me.btnEmpPreviewBonus.TabIndex = 96
+        Me.btnEmpPreviewBonus.Text = "Preview"
+        Me.btnEmpPreviewBonus.UseVisualStyleBackColor = True
+        '
+        'txtEmailBonus
+        '
+        Me.txtEmailBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.txtEmailBonus.Location = New System.Drawing.Point(11, 75)
+        Me.txtEmailBonus.Name = "txtEmailBonus"
+        Me.txtEmailBonus.Size = New System.Drawing.Size(319, 33)
+        Me.txtEmailBonus.TabIndex = 91
+        '
+        'txtEmployeeBonus
+        '
+        Me.txtEmployeeBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.txtEmployeeBonus.Location = New System.Drawing.Point(11, 25)
+        Me.txtEmployeeBonus.Name = "txtEmployeeBonus"
+        Me.txtEmployeeBonus.ReadOnly = True
+        Me.txtEmployeeBonus.Size = New System.Drawing.Size(319, 33)
+        Me.txtEmployeeBonus.TabIndex = 90
+        '
+        'btnEmpSelectBonus
+        '
+        Me.btnEmpSelectBonus.AutoSize = True
+        Me.btnEmpSelectBonus.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.btnEmpSelectBonus.Location = New System.Drawing.Point(336, 26)
+        Me.btnEmpSelectBonus.Name = "btnEmpSelectBonus"
+        Me.btnEmpSelectBonus.Size = New System.Drawing.Size(62, 37)
+        Me.btnEmpSelectBonus.TabIndex = 89
+        Me.btnEmpSelectBonus.Text = "Select"
+        Me.btnEmpSelectBonus.UseVisualStyleBackColor = True
+        '
+        'Label40
+        '
+        Me.Label40.AutoSize = True
+        Me.Label40.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label40.Location = New System.Drawing.Point(10, 510)
+        Me.Label40.Name = "Label40"
+        Me.Label40.Size = New System.Drawing.Size(66, 22)
+        Me.Label40.TabIndex = 119
+        Me.Label40.Text = "Body Text"
+        '
+        'rbBodyTextBonus
+        '
+        Me.rbBodyTextBonus.Font = New System.Drawing.Font("Dubai", 9.7!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.rbBodyTextBonus.Location = New System.Drawing.Point(13, 533)
+        Me.rbBodyTextBonus.Name = "rbBodyTextBonus"
+        Me.rbBodyTextBonus.Size = New System.Drawing.Size(427, 58)
+        Me.rbBodyTextBonus.TabIndex = 118
+        Me.rbBodyTextBonus.Text = "For any questions or concerns, you may contact us at 0997-488-0565." & Global.Microsoft.VisualBasic.ChrW(10) & "Please reply " &
+    """received"" for confirmation with this emailed payslip. Thank you."
+        '
+        'btnSendBonus
+        '
+        Me.btnSendBonus.BackColor = System.Drawing.Color.DarkSalmon
+        Me.btnSendBonus.FlatStyle = System.Windows.Forms.FlatStyle.Flat
+        Me.btnSendBonus.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.btnSendBonus.Location = New System.Drawing.Point(456, 538)
+        Me.btnSendBonus.Name = "btnSendBonus"
+        Me.btnSendBonus.Size = New System.Drawing.Size(93, 50)
+        Me.btnSendBonus.TabIndex = 117
+        Me.btnSendBonus.Text = "Send"
+        Me.btnSendBonus.UseVisualStyleBackColor = False
+        '
+        'rptBunos
+        '
+        Me.rptBunos.LocalReport.ReportEmbeddedResource = "WindowsApp1.rpt_LoyaltyBonus.rdlc"
+        Me.rptBunos.Location = New System.Drawing.Point(572, 14)
+        Me.rptBunos.Name = "rptBunos"
+        Me.rptBunos.ServerReport.BearerToken = Nothing
+        Me.rptBunos.Size = New System.Drawing.Size(565, 582)
+        Me.rptBunos.TabIndex = 116
+        '
+        'rbPerEmployeeBonus
+        '
+        Me.rbPerEmployeeBonus.AutoSize = True
+        Me.rbPerEmployeeBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.rbPerEmployeeBonus.Location = New System.Drawing.Point(261, 22)
+        Me.rbPerEmployeeBonus.Name = "rbPerEmployeeBonus"
+        Me.rbPerEmployeeBonus.Size = New System.Drawing.Size(114, 29)
+        Me.rbPerEmployeeBonus.TabIndex = 115
+        Me.rbPerEmployeeBonus.Text = "Per Employee"
+        Me.rbPerEmployeeBonus.UseVisualStyleBackColor = True
+        '
+        'rbPerBranchBonus
+        '
+        Me.rbPerBranchBonus.AutoSize = True
+        Me.rbPerBranchBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.rbPerBranchBonus.Location = New System.Drawing.Point(261, 57)
+        Me.rbPerBranchBonus.Name = "rbPerBranchBonus"
+        Me.rbPerBranchBonus.Size = New System.Drawing.Size(97, 29)
+        Me.rbPerBranchBonus.TabIndex = 114
+        Me.rbPerBranchBonus.Text = "Per Branch"
+        Me.rbPerBranchBonus.UseVisualStyleBackColor = True
+        '
+        'rbAllBonus
+        '
+        Me.rbAllBonus.AutoSize = True
+        Me.rbAllBonus.Checked = True
+        Me.rbAllBonus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.rbAllBonus.Location = New System.Drawing.Point(6, 22)
+        Me.rbAllBonus.Name = "rbAllBonus"
+        Me.rbAllBonus.Size = New System.Drawing.Size(45, 29)
+        Me.rbAllBonus.TabIndex = 113
+        Me.rbAllBonus.TabStop = True
+        Me.rbAllBonus.Text = "All"
+        Me.rbAllBonus.UseVisualStyleBackColor = True
+        '
+        'Label57
+        '
+        Me.Label57.AutoSize = True
+        Me.Label57.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label57.Location = New System.Drawing.Point(12, 148)
+        Me.Label57.Name = "Label57"
+        Me.Label57.Size = New System.Drawing.Size(53, 25)
+        Me.Label57.TabIndex = 112
+        Me.Label57.Text = "Payroll"
+        '
+        'cbPaydateBunos
+        '
+        Me.cbPaydateBunos.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cbPaydateBunos.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cbPaydateBunos.FormattingEnabled = True
+        Me.cbPaydateBunos.Location = New System.Drawing.Point(71, 148)
+        Me.cbPaydateBunos.Name = "cbPaydateBunos"
+        Me.cbPaydateBunos.Size = New System.Drawing.Size(226, 33)
+        Me.cbPaydateBunos.TabIndex = 111
         '
         'frmPayout
         '
@@ -2172,6 +2443,13 @@ Partial Class frmPayout
         Me.Company_group.ResumeLayout(False)
         Me.Employee_GroupB.ResumeLayout(False)
         Me.Employee_GroupB.PerformLayout()
+        Me.TabPage3.ResumeLayout(False)
+        Me.TabPage3.PerformLayout()
+        Me.FlowLayoutPanel2.ResumeLayout(False)
+        Me.Branch_groupBunos.ResumeLayout(False)
+        Me.Company_groupBunos.ResumeLayout(False)
+        Me.Employee_GroupBonus.ResumeLayout(False)
+        Me.Employee_GroupBonus.PerformLayout()
         Me.ResumeLayout(False)
         Me.PerformLayout()
 
@@ -2345,4 +2623,27 @@ Partial Class frmPayout
     Friend WithEvents rbAllActive As RadioButton
     Friend WithEvents cbCategoryAdd As ComboBox
     Friend WithEvents btnPrint As Button
+    Friend WithEvents TabPage3 As TabPage
+    Friend WithEvents btnPrintBunos As Button
+    Friend WithEvents rbActiveEmployeeBonus As RadioButton
+    Friend WithEvents rbPerCompanyBonus As RadioButton
+    Friend WithEvents FlowLayoutPanel2 As FlowLayoutPanel
+    Friend WithEvents Branch_groupBunos As GroupBox
+    Friend WithEvents cbBranchBonus As ComboBox
+    Friend WithEvents Company_groupBunos As GroupBox
+    Friend WithEvents cbCompanyBonus As ComboBox
+    Friend WithEvents Employee_GroupBonus As GroupBox
+    Friend WithEvents btnEmpPreviewBonus As Button
+    Friend WithEvents txtEmailBonus As TextBox
+    Friend WithEvents txtEmployeeBonus As TextBox
+    Friend WithEvents btnEmpSelectBonus As Button
+    Friend WithEvents Label40 As Label
+    Friend WithEvents rbBodyTextBonus As RichTextBox
+    Friend WithEvents btnSendBonus As Button
+    Friend WithEvents rptBunos As Microsoft.Reporting.WinForms.ReportViewer
+    Friend WithEvents rbPerEmployeeBonus As RadioButton
+    Friend WithEvents rbPerBranchBonus As RadioButton
+    Friend WithEvents rbAllBonus As RadioButton
+    Friend WithEvents Label57 As Label
+    Friend WithEvents cbPaydateBunos As ComboBox
 End Class
