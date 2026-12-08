@@ -1965,11 +1965,36 @@ Module SaveUpdate
                     End Using
 
                     '============================================= OTHER DEDUCTION LIKE MP2, MAXICARE ==================================================  
+                    Dim currentPayDate As Date = CDate(paydate_).Date
                     Dim sql_5 As String = $"Select * From PAYROLL_OTHER_DEDUCTION WHERE BIO_NO = '{bioNo}' and STATUS is null and (SCHEDULE = '{payrollSched}' or SCHEDULE = 'EVERY PAYROLL')"
                     Using ds_5 As DataSet = LoadSQL(sql_5, "PAYROLL_OTHER_DEDUCTION")
                         If ds_5.Tables(0).Rows.Count > 0 Then
                             For Each dr_5 In ds_5.Tables(0).Rows
                                 With dr_5
+
+                                    '================================= MP2 DEDUCTION =========================================================
+                                    Dim categoryName As String = If(IsDBNull(.Item("CATEGORY")), "", .Item("CATEGORY").ToString().Trim())
+                                    Dim startDate As Date
+                                    Dim hasValidDate As Boolean = Not IsDBNull(.Item("DATEE")) AndAlso Date.TryParse(.Item("DATEE").ToString(), startDate)
+
+                                    ' 1. Huwag mag-deduct kung hindi pa umabot sa start date (DATEE)
+                                    If hasValidDate AndAlso currentPayDate < startDate.Date Then
+                                        Continue For
+                                    End If
+
+                                    ' 2. 5-Year Maturity Check para sa MP2 (exact 60 months, walang over-deduction)
+                                    If categoryName.ToUpper().Contains("MP2") AndAlso hasValidDate Then
+                                        Dim maturityDate As Date = startDate.Date.AddYears(5)
+
+                                        If currentPayDate >= maturityDate Then
+                                            ' Optional: Auto-OFF sa database para malinis na rin ang table
+                                            RunCommand($"UPDATE PAYROLL_OTHER_DEDUCTION SET STATUS = 'OFF' WHERE ID = { .Item("ID")};")
+                                            Continue For
+                                        End If
+                                    End If
+                                    '==========================================================================================================
+
+
                                     Deduction = Deduction + .Item("AMORT")
                                     Save_Recorded_Allow_Deduc(bioNo, paydate_, .Item("CATEGORY"), .Item("AMORT"), "DEDUCTION")
                                 End With

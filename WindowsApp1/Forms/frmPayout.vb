@@ -983,7 +983,7 @@ Public Class frmPayout
         INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
         WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
           AND R.TRANSAC_NAME = 'ALLOWANCE'
-          AND UPPER(R.CATEGORY) LIKE '%LOYALTY%'
+          AND R.CATEGORY = 'Loyalty & Performance Bonus {payDate.Year}'
           AND COALESCE(R.BONUS_EMAIL_SENT, 0) = 0
           {activeString}
           AND NOT EXISTS (
@@ -1015,18 +1015,19 @@ Public Class frmPayout
                     Dim pdfBytes As Byte() = rptBunos.LocalReport.Render("PDF")
 
                     Send_Email(
-                    byteViewer:=pdfBytes,
-                    recipient_Email:=recipient,
-                    recipient_Name:=fullName,
-                    paydate:=payDate.ToString("MMMM dd, yyyy"),
-                    BodyText:=rbBodyTextBonus.Text,
-                    subjectt:=$"LOYALTY & PERFORMANCE BONUS - {payDate:MMMM dd, yyyy}",
-                    bio_no:=bioId,
-                    payrollDate:=cbPaydateBunos.Text,
-                    isBonus:=True
-                )
+                        byteViewer:=pdfBytes,
+                        recipient_Email:=recipient,
+                        recipient_Name:=fullName,
+                        paydate:=payDate.ToString("MMMM dd, yyyy"),
+                        BodyText:=rbBodyTextBonus.Text,
+                        subjectt:=$"LOYALTY & PERFORMANCE BONUS - {payDate:MMMM dd, yyyy}",
+                        bio_no:=bioId,
+                        payrollDate:=cbPaydateBunos.Text,
+                        isBonus:=True
+                    )
 
                     SaveLogs($"BONUS SLIP EMAILED TO {fullName}({bioId}), Payroll({payDate:MMM dd, yyyy})", frmMainForm.UserName_LBL.Text)
+                    Threading.Thread.Sleep(1500)
                 End If
 
                 frmMainForm.AppProgressBar.Value += 1
@@ -1049,7 +1050,7 @@ Public Class frmPayout
         INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
         WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
           AND R.TRANSAC_NAME = 'ALLOWANCE'
-          AND UPPER(R.CATEGORY) LIKE '%LOYALTY%'
+          AND R.CATEGORY = 'Loyalty & Performance Bonus {payDate.Year}'
           AND COALESCE(R.BONUS_EMAIL_SENT, 0) = 0
           AND B.{tbl_column} = '{column_value}'
           AND NOT EXISTS (
@@ -1081,18 +1082,19 @@ Public Class frmPayout
                     Dim pdfBytes As Byte() = rptBunos.LocalReport.Render("PDF")
 
                     Send_Email(
-                    byteViewer:=pdfBytes,
-                    recipient_Email:=recipient,
-                    recipient_Name:=fullName,
-                    paydate:=payDate.ToString("MMMM dd, yyyy"),
-                    BodyText:=rbBodyTextBonus.Text,
-                    subjectt:=$"LOYALTY & PERFORMANCE BONUS - {payDate:MMMM dd, yyyy}",
-                    bio_no:=bioId,
-                    payrollDate:=cbPaydateBunos.Text,
-                    isBonus:=True
-                )
+                        byteViewer:=pdfBytes,
+                        recipient_Email:=recipient,
+                        recipient_Name:=fullName,
+                        paydate:=payDate.ToString("MMMM dd, yyyy"),
+                        BodyText:=rbBodyTextBonus.Text,
+                        subjectt:=$"LOYALTY & PERFORMANCE BONUS - {payDate:MMMM dd, yyyy}",
+                        bio_no:=bioId,
+                        payrollDate:=cbPaydateBunos.Text,
+                        isBonus:=True
+                    )
 
                     SaveLogs($"BONUS SLIP EMAILED TO {fullName}({bioId}), Payroll({payDate:MMM dd, yyyy})", frmMainForm.UserName_LBL.Text)
+                    Threading.Thread.Sleep(1500)
                 End If
 
                 frmMainForm.AppProgressBar.Value += 1
@@ -1149,7 +1151,7 @@ Public Class frmPayout
             INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
             WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
               AND R.TRANSAC_NAME = 'ALLOWANCE'
-              AND UPPER(R.CATEGORY) LIKE '%LOYALTY%'
+              AND R.CATEGORY = 'Loyalty & Performance Bonus {payDate.Year}'
               {activeFilter}
               {colFilter}
               AND NOT EXISTS (

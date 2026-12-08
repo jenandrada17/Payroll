@@ -326,7 +326,7 @@ Module Public_Function
                     Dim pDate As String = Convert.ToDateTime(payrollDate).ToString("yyyy-MM-dd")
                     RunCommand($"UPDATE RECORDED_ALLOW_DEDUC SET BONUS_EMAIL_SENT = 1 
                                  WHERE BIO_NO = '{bio_no}' AND PAYDATE = '{pDate}' 
-                                 AND TRANSAC_NAME = 'ALLOWANCE' AND UPPER(CATEGORY) LIKE '%LOYALTY%';")
+                                 AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY = 'Loyalty & Performance Bonus {Convert.ToDateTime(payrollDate).Year}';")
                 Else
                     UpdateEMAIL_SENT(bio_no, payrollDate)
                 End If
