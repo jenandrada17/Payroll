@@ -1552,6 +1552,18 @@ Public Class frmReport
                 .Columns.Add("CATEGORY")
             End With
 
+            '=== I-load isang beses ang branch names (iwas paulit-ulit na GET_STRING) ===
+            Dim branchLookup As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+            Using dsBranch As DataSet = LoadSQL("SELECT BRANCHCODE, BRANCHNAME FROM PAYROLL_CITY_BRANCH", "PAYROLL_CITY_BRANCH")
+                For Each bRow As DataRow In dsBranch.Tables(0).Rows
+                    Dim bCode As String = If(IsDBNull(bRow("BRANCHCODE")), "", bRow("BRANCHCODE").ToString().Trim())
+                    Dim bName As String = If(IsDBNull(bRow("BRANCHNAME")), "", bRow("BRANCHNAME").ToString().Trim())
+                    If bCode <> "" AndAlso Not branchLookup.ContainsKey(bCode) Then
+                        branchLookup.Add(bCode, bName)
+                    End If
+                Next
+            End Using
+
             '========================================= RECORDED_ALLOW_DEDUC ================================================
             mysql = $"Select 
                         CASE 
@@ -1594,7 +1606,8 @@ Public Class frmReport
                             linee = "BRANCHCODE - 1"
                             Dim BRANCHCODE As String = IIf(IsDBNull(.Item("BRANCH_CODE")), "", .Item("BRANCH_CODE"))
                             linee = "BRANCHNAME - 1"
-                            Dim BRANCHNAME As String = GET_STRING("PAYROLL_CITY_BRANCH", "BRANCHNAME", $"BRANCHCODE = '{BRANCHCODE}'")
+                            Dim BRANCHNAME As String = ""
+                            If Not branchLookup.TryGetValue(BRANCHCODE.Trim(), BRANCHNAME) Then BRANCHNAME = ""
                             linee = "CATEGORY - 1"
                             Dim CATEGORY As String = IIf(IsDBNull(.Item("CATEGORY")), "", .Item("CATEGORY"))
                             linee = "DC_Amount - 1"
@@ -1634,37 +1647,54 @@ Public Class frmReport
             End Using
 
             '========================================= PAYROLL_COSTDISTRIBUTION ================================================
-            mysql = $"SELECT   
-                        CASE 
-                            WHEN BRANCHCODE IS NULL THEN ''
-                            WHEN BRANCHCODE = '' THEN ''
-                            ELSE BRANCHCODE 
+            mysql = $"SELECT
+                        CASE
+                            WHEN A.BRANCHCODE IS NULL OR A.BRANCHCODE = '' THEN ''
+                            ELSE A.BRANCHCODE
                         END AS BRANCH_CODE,
-                        CASE 
-                            WHEN HO_CATEGORY IS NULL THEN ''
-                            WHEN HO_CATEGORY = '' THEN ''
-                            ELSE HO_CATEGORY 
-                        END AS HO_CATEGORY, 
-                        COMPANY,  
-                        SUM((SELECT COALESCE(SUM(TOTAL_BASIC), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS BASIC,
-                        SUM((SELECT COALESCE(SUM(TOTAL_OVERTIME), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS OT,
-                        SUM((SELECT COALESCE(SUM(SSS_ER), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS SSS_ER,
-                        SUM((SELECT COALESCE(SUM(SSS_EC), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS SSS_EC,
-                        SUM((SELECT COALESCE(SUM(PAGIBIG_COMP), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS HDMF,
-                        SUM((SELECT COALESCE(SUM(PHILHEALTH_COMP), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS PHILH,
-                        SUM((SELECT COALESCE(SUM(TOTAL_REGHOLIDAY), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS REGHOLIDAY,
-                        SUM((SELECT COALESCE(SUM(TOTAL_SPECHOLIDAY), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS SPECHOLIDAY,
-                        SUM((SELECT COALESCE(SUM(TOTAL_NIGHT_RATE), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS NIGHT_RATE,
-                        SUM((SELECT COALESCE(SUM(TOTAL_LATE_UT), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS LATE_UT,
-                        SUM((SELECT COALESCE(SUM(SSS_ER), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}') +
-                        (SELECT COALESCE(SUM(SSS_COMP), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS SSS_PAYABLE,
-                        SUM((SELECT COALESCE(SUM(PAGIBIG_COMP), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}') * 2) AS HDMF_PAYABLE,
-                        SUM((SELECT COALESCE(SUM(PHILHEALTH_COMP), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}') * 2) AS PHILH_PAYABLE,
-                        SUM((SELECT COALESCE(SUM(NET_PAY), 0) FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = A.BIOMETRICID AND PAYDATE = '{PAYDATE}')) AS NETPAY
-                    FROM
-                        TBL_EMPLOYEE A   
-                    GROUP BY 
-                        COMPANY, BRANCH_CODE, HO_CATEGORY;"
+                        CASE
+                            WHEN A.HO_CATEGORY IS NULL OR A.HO_CATEGORY = '' THEN ''
+                            ELSE A.HO_CATEGORY
+                        END AS HO_CATEGORY,
+                        A.COMPANY,
+                        COALESCE(SUM(P.BASIC), 0) AS BASIC,
+                        COALESCE(SUM(P.OT), 0) AS OT,
+                        COALESCE(SUM(P.SSS_ER), 0) AS SSS_ER,
+                        COALESCE(SUM(P.SSS_EC), 0) AS SSS_EC,
+                        COALESCE(SUM(P.HDMF), 0) AS HDMF,
+                        COALESCE(SUM(P.PHILH), 0) AS PHILH,
+                        COALESCE(SUM(P.REGHOLIDAY), 0) AS REGHOLIDAY,
+                        COALESCE(SUM(P.SPECHOLIDAY), 0) AS SPECHOLIDAY,
+                        COALESCE(SUM(P.NIGHT_RATE), 0) AS NIGHT_RATE,
+                        COALESCE(SUM(P.LATE_UT), 0) AS LATE_UT,
+                        COALESCE(SUM(P.SSS_PAYABLE), 0) AS SSS_PAYABLE,
+                        COALESCE(SUM(P.HDMF_PAYABLE), 0) AS HDMF_PAYABLE,
+                        COALESCE(SUM(P.PHILH_PAYABLE), 0) AS PHILH_PAYABLE,
+                        COALESCE(SUM(P.NETPAY), 0) AS NETPAY
+                    FROM TBL_EMPLOYEE A
+                    LEFT JOIN (
+                        SELECT
+                            BIOMETRIC_ID,
+                            SUM(COALESCE(TOTAL_BASIC, 0)) AS BASIC,
+                            SUM(COALESCE(TOTAL_OVERTIME, 0)) AS OT,
+                            SUM(COALESCE(SSS_ER, 0)) AS SSS_ER,
+                            SUM(COALESCE(SSS_EC, 0)) AS SSS_EC,
+                            SUM(COALESCE(PAGIBIG_COMP, 0)) AS HDMF,
+                            SUM(COALESCE(PHILHEALTH_COMP, 0)) AS PHILH,
+                            SUM(COALESCE(TOTAL_REGHOLIDAY, 0)) AS REGHOLIDAY,
+                            SUM(COALESCE(TOTAL_SPECHOLIDAY, 0)) AS SPECHOLIDAY,
+                            SUM(COALESCE(TOTAL_NIGHT_RATE, 0)) AS NIGHT_RATE,
+                            SUM(COALESCE(TOTAL_LATE_UT, 0)) AS LATE_UT,
+                            SUM(COALESCE(SSS_ER, 0) + COALESCE(SSS_COMP, 0)) AS SSS_PAYABLE,
+                            SUM(COALESCE(PAGIBIG_COMP, 0)) * 2 AS HDMF_PAYABLE,
+                            SUM(COALESCE(PHILHEALTH_COMP, 0)) * 2 AS PHILH_PAYABLE,
+                            SUM(COALESCE(NET_PAY, 0)) AS NETPAY
+                        FROM PAYROLL_PAYOUT
+                        WHERE PAYDATE = '{PAYDATE}'
+                        GROUP BY BIOMETRIC_ID
+                    ) P ON P.BIOMETRIC_ID = A.BIOMETRICID
+                    GROUP BY
+                        A.COMPANY, BRANCH_CODE, HO_CATEGORY;"
 
             TestingScript_String(mysql)
             Using dss As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
@@ -1678,8 +1708,8 @@ Public Class frmReport
                             linee = "BRANCHCODE - 2"
                             Dim BRANCHCODE As String = IIf(IsDBNull(.Item("BRANCH_CODE")), "", .Item("BRANCH_CODE"))
                             linee = "BRANCHNAME - 2"
-                            Dim BRANCHNAME As String = GET_STRING("PAYROLL_CITY_BRANCH", "BRANCHNAME", $"BRANCHCODE = '{BRANCHCODE}'")
-
+                            Dim BRANCHNAME As String = ""
+                            If Not branchLookup.TryGetValue(BRANCHCODE.Trim(), BRANCHNAME) Then BRANCHNAME = ""
                             If BRANCHCODE = Nothing Then
                                 linee = "BRANCHNAME = HO_CATEGORY - 2"
                                 BRANCHNAME = CStr(.Item("HO_CATEGORY")).TrimEnd

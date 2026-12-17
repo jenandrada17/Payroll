@@ -1,15 +1,9 @@
 ﻿Imports System.Globalization
 Imports System.IO
 Imports System.Text.RegularExpressions
-Imports System.Windows.Documents
-Imports iTextSharp.text
-Imports iTextSharp.text.pdf
 Imports Microsoft.Reporting.WinForms
-Imports Org.BouncyCastle.Utilities
-Imports PdfSharp.Pdf
-Imports PdfSharp.Pdf.IO
-Imports Syncfusion.Pdf.Lists
-Imports PdfReader = iTextSharp.text.pdf.PdfReader
+Imports System.Collections.Generic
+Imports FirebirdSql.Data.FirebirdClient
 
 Public Class frmPayout
 
@@ -35,7 +29,6 @@ Public Class frmPayout
 
         '========================== PAYSLIP ===========================
         PopulateComboBox(Payslip_paydate_Combo, "PAYROLL_PAYOUT", "PAYDATE", True)
-        PopulateComboBox(Branch_ComboB, "TBL_EMPLOYEE", "BRANCHCODE")
         PopulateComboBox(Branch_ComboB, "TBL_EMPLOYEE", "BRANCHCODE")
 
         '========================== BONUS TAB ===========================
@@ -67,7 +60,7 @@ Public Class frmPayout
             End If
 
         Catch ex As Exception
-
+            MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
 
     End Sub
@@ -768,13 +761,28 @@ Public Class frmPayout
         GrossAmount_LBL.Tag = gross
     End Sub
 
+    Private Function ParseDecimalSafe(value As Object) As Decimal
+        If value Is Nothing OrElse IsDBNull(value) Then Return 0D
+
+        If TypeOf value Is Decimal Then
+            Return DirectCast(value, Decimal)
+        ElseIf TypeOf value Is String Then
+            Dim result As Decimal = 0D
+            Decimal.TryParse(DirectCast(value, String), NumberStyles.Any, CultureInfo.CurrentCulture, result)
+            Return result
+        End If
+
+        Return Convert.ToDecimal(value, CultureInfo.CurrentCulture)
+    End Function
+
     Private Sub Calculate_Deduction()
 
-        Dim totals As Double = 0
+        Dim totals As Decimal = 0D
         If Deduction_grid.Rows.Count > 0 Then
             For Each row As DataGridViewRow In Deduction_grid.Rows
-                If row.Cells(3).Value = "OFF" Then
-                    totals = FormatNumber(totals + row.Cells(0).Tag)
+                If Not row.IsNewRow AndAlso row.Cells(3).Value?.ToString() = "OFF" Then
+                    Dim rowAmount As Decimal = ParseDecimalSafe(row.Cells(0).Tag)
+                    totals = Math.Round(totals + rowAmount, 2, MidpointRounding.AwayFromZero)
                 End If
             Next
         End If
@@ -860,30 +868,20 @@ Public Class frmPayout
                 instForm.BringToFront()
             End If
         Catch ex As Exception
+            MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
     End Sub
 
     Private Sub Calculate_NetPay()
 
-        Dim CONTRIB As Decimal = CDbl(SSSComp_LBL.Text) + CDbl(HDMF_LBL.Text) + CDbl(Philhealth_LBL.Text)
+        Dim CONTRIB As Decimal = ParseDecimalSafe(SSSComp_LBL.Text) + ParseDecimalSafe(HDMF_LBL.Text) + ParseDecimalSafe(Philhealth_LBL.Text)
 
-        '============ SWITCH TO EVERY PAYROLL DISTRIBUTION ==========
-        'Dim positive, negative As Decimal
-        'If IsLastDay(paydate_) Then
-        '    positive = FormatNumber(CDec(GrossAmount_LBL.Tag) + CDec(Allowances_LBL.Tag))
-        '    negative = FormatNumber(CONTRIB + CDec(Deduction_LBL.Tag))
-        'Else
-        '    'Remittance_LBL.Text = 0.00
-        '    positive = FormatNumber(CDec(GrossAmount_LBL.Tag) + CDec(Allowances_LBL.Tag))
-        '    negative = FormatNumber(CDec(Deduction_LBL.Tag))
-        'End If 
+        Dim positive As Decimal = Math.Round(ParseDecimalSafe(GrossAmount_LBL.Tag) + ParseDecimalSafe(Allowances_LBL.Tag), 2, MidpointRounding.AwayFromZero)
+        Dim negative As Decimal = Math.Round(CONTRIB + ParseDecimalSafe(Deduction_LBL.Tag), 2, MidpointRounding.AwayFromZero)
+        Dim netPay As Decimal = Math.Round(positive - negative, 2, MidpointRounding.AwayFromZero)
 
-        Dim positive, negative As Decimal
-        positive = FormatNumber(CDec(GrossAmount_LBL.Tag) + CDec(Allowances_LBL.Tag))
-        negative = FormatNumber(CONTRIB + CDec(Deduction_LBL.Tag))
-
-        NetPay_LBL.Text = FormatNumber(positive - negative)
-        NetPay_LBL.Tag = FormatNumber(positive - negative)
+        NetPay_LBL.Text = FormatNumber(netPay)
+        NetPay_LBL.Tag = netPay
 
     End Sub
 
@@ -981,29 +979,43 @@ Public Class frmPayout
                CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
         FROM RECORDED_ALLOW_DEDUC R
         INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
-        WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
+        WHERE R.PAYDATE = @paydate
           AND R.TRANSAC_NAME = 'ALLOWANCE'
-          AND R.CATEGORY = 'Loyalty & Performance Bonus {payDate.Year}'
+          AND R.CATEGORY = @category
           AND COALESCE(R.BONUS_EMAIL_SENT, 0) = 0
           {activeString}
           AND NOT EXISTS (
               SELECT 1 FROM USER_ACCESSIBILITY UA
-              WHERE UA.COMPANY = B.COMPANY AND UA.USERID = {userID}
+              WHERE UA.COMPANY = B.COMPANY AND UA.USERID = @userId
           )
         ORDER BY R.BIO_NO;"
 
-        Using ds As DataSet = LoadSQL(query, "RECORDED_ALLOW_DEDUC")
-            If ds.Tables(0).Rows.Count = 0 Then
+        Dim params As New List(Of FbParameter) From {
+            New FbParameter("@paydate", payDate.ToString("yyyy-MM-dd")),
+            New FbParameter("@category", $"Loyalty & Performance Bonus {payDate.Year}"),
+            New FbParameter("@userId", userID)
+        }
+
+        Using ds As DataSet = LoadSQL_Param(query, params, "RECORDED_ALLOW_DEDUC")
+            If ds Is Nothing Then Exit Sub
+
+            If ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then
                 MsgBox("All bonus emails have been sent already (or no records found)!", MsgBoxStyle.Information, "Information")
                 Exit Sub
             End If
 
             progressBarStart(ds.Tables(0).Rows.Count)
+            Dim sentBioIds As New HashSet(Of String)
 
             For Each dr As DataRow In ds.Tables(0).Rows
-                Dim bioId As String = dr("BIOMETRIC_ID").ToString()
-                Dim fullName As String = dr("FULLNAME").ToString()
+                Dim bioId As String = dr("BIOMETRIC_ID").ToString().Trim()
+                If sentBioIds.Contains(bioId) Then
+                    frmMainForm.AppProgressBar.Value += 1
+                    Continue For
+                End If
+                sentBioIds.Add(bioId)
 
+                Dim fullName As String = dr("FULLNAME").ToString()
                 Dim recipient As String = GetEmail_recipient(bioId).Trim
                 If Not Regex.IsMatch(recipient, "\A[\w\.-]+@[\w\.-]+\.\w{2,}\Z", RegexOptions.IgnoreCase) Then
                     MsgBox(fullName & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
@@ -1039,6 +1051,12 @@ Public Class frmPayout
     End Sub
 
     Private Sub Bonus_Send_By(tbl_column As String, column_value As String)
+        Dim allowedColumns As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"COMPANY", "BRANCHCODE", "BIOMETRICID"}
+        If Not allowedColumns.Contains(tbl_column) Then
+            MsgBox("Invalid filter column.", MsgBoxStyle.Exclamation, "Error")
+            Exit Sub
+        End If
+
         Dim payDate As DateTime = DateTime.Parse(cbPaydateBunos.Text)
 
         Dim query As String = $"
@@ -1048,29 +1066,44 @@ Public Class frmPayout
                CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
         FROM RECORDED_ALLOW_DEDUC R
         INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
-        WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
+        WHERE R.PAYDATE = @paydate
           AND R.TRANSAC_NAME = 'ALLOWANCE'
-          AND R.CATEGORY = 'Loyalty & Performance Bonus {payDate.Year}'
+          AND R.CATEGORY = @category
           AND COALESCE(R.BONUS_EMAIL_SENT, 0) = 0
-          AND B.{tbl_column} = '{column_value}'
+          AND B.{tbl_column} = @colVal
           AND NOT EXISTS (
               SELECT 1 FROM USER_ACCESSIBILITY UA
-              WHERE UA.COMPANY = B.COMPANY AND UA.USERID = {userID}
+              WHERE UA.COMPANY = B.COMPANY AND UA.USERID = @userId
           )
         ORDER BY R.BIO_NO;"
 
-        Using ds As DataSet = LoadSQL(query, "RECORDED_ALLOW_DEDUC")
-            If ds.Tables(0).Rows.Count = 0 Then
+        Dim params As New List(Of FbParameter) From {
+            New FbParameter("@paydate", payDate.ToString("yyyy-MM-dd")),
+            New FbParameter("@category", $"Loyalty & Performance Bonus {payDate.Year}"),
+            New FbParameter("@colVal", column_value),
+            New FbParameter("@userId", userID)
+        }
+
+        Using ds As DataSet = LoadSQL_Param(query, params, "RECORDED_ALLOW_DEDUC")
+            If ds Is Nothing Then Exit Sub
+
+            If ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then
                 MsgBox("All bonus emails have been sent already (or no records found)!", MsgBoxStyle.Information, "Information")
                 Exit Sub
             End If
 
             progressBarStart(ds.Tables(0).Rows.Count)
+            Dim sentBioIds As New HashSet(Of String)
 
             For Each dr As DataRow In ds.Tables(0).Rows
-                Dim bioId As String = dr("BIOMETRIC_ID").ToString()
-                Dim fullName As String = dr("FULLNAME").ToString()
+                Dim bioId As String = dr("BIOMETRIC_ID").ToString().Trim()
+                If sentBioIds.Contains(bioId) Then
+                    frmMainForm.AppProgressBar.Value += 1
+                    Continue For
+                End If
+                sentBioIds.Add(bioId)
 
+                Dim fullName As String = dr("FULLNAME").ToString()
                 Dim recipient As String = GetEmail_recipient(bioId).Trim
                 If Not Regex.IsMatch(recipient, "\A[\w\.-]+@[\w\.-]+\.\w{2,}\Z", RegexOptions.IgnoreCase) Then
                     MsgBox(fullName & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
@@ -1140,7 +1173,23 @@ Public Class frmPayout
     Private Sub Bonus_Print_PDF(allActive As Boolean, Optional tbl_column As String = "", Optional column_value As String = "")
         Dim payDate As DateTime = DateTime.Parse(cbPaydateBunos.Text)
         Dim activeFilter As String = If(allActive, "AND B.EMP_STATUS <> 'INACTIVE'", "")
-        Dim colFilter As String = If(tbl_column <> "", $"AND B.{tbl_column} = '{column_value}'", "")
+        Dim colFilter As String = ""
+
+        Dim params As New List(Of FbParameter) From {
+            New FbParameter("@paydate", payDate.ToString("yyyy-MM-dd")),
+            New FbParameter("@userId", userID)
+        }
+
+        If tbl_column <> "" Then
+            Dim allowedColumns As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"COMPANY", "BRANCHCODE", "BIOMETRICID"}
+            If Not allowedColumns.Contains(tbl_column) Then
+                MsgBox("Invalid filter column.", MsgBoxStyle.Exclamation, "Error")
+                Exit Sub
+            End If
+
+            colFilter = $"AND B.{tbl_column} = @colVal"
+            params.Add(New FbParameter("@colVal", column_value))
+        End If
 
         Dim query As String = $"
             SELECT DISTINCT R.BIO_NO AS BIOMETRIC_ID,
@@ -1149,19 +1198,21 @@ Public Class frmPayout
                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
             FROM RECORDED_ALLOW_DEDUC R
             INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
-            WHERE R.PAYDATE = '{payDate:yyyy-MM-dd}'
+            WHERE R.PAYDATE = @paydate
               AND R.TRANSAC_NAME = 'ALLOWANCE'
-              AND R.CATEGORY = 'Loyalty & Performance Bonus {payDate.Year}'
+              AND UPPER(R.CATEGORY) LIKE '%LOYALTY%'
               {activeFilter}
               {colFilter}
               AND NOT EXISTS (
                   SELECT 1 FROM USER_ACCESSIBILITY UA
-                  WHERE UA.COMPANY = B.COMPANY AND UA.USERID = {userID}
+                  WHERE UA.COMPANY = B.COMPANY AND UA.USERID = @userId
               )
             ORDER BY R.BIO_NO;"
 
-        Using ds As DataSet = LoadSQL(query, "RECORDED_ALLOW_DEDUC")
-            If ds.Tables(0).Rows.Count = 0 Then
+        Using ds As DataSet = LoadSQL_Param(query, params, "RECORDED_ALLOW_DEDUC")
+            If ds Is Nothing Then Exit Sub
+
+            If ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then
                 MsgBox("No Loyalty & Performance Bonus records found.", MsgBoxStyle.Information, "Information")
                 Exit Sub
             End If
@@ -1255,7 +1306,7 @@ Public Class frmPayout
                 End If
 
             Catch ex As Exception
-
+                MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
 
         End If
@@ -1289,7 +1340,7 @@ Public Class frmPayout
                 If Company_ComboB.SelectedIndex >= 0 Then
                     Payslip_By("COMPANY", Company_ComboB.Text)
                 Else
-                    MsgBox("Please Select Branch.", MsgBoxStyle.Exclamation, "INVALID")
+                    MsgBox("Please Select Company.", MsgBoxStyle.Exclamation, "INVALID")
                 End If
 
             ElseIf Branch_RadioB.Checked = True Then
@@ -1331,32 +1382,39 @@ Public Class frmPayout
     Private Sub Print_Payslip_All(Optional allActive As Boolean = False)
         Dim payDate As DateTime = DateTime.Parse(Payslip_paydate_Combo.Text)
 
-        Dim query As String = $"
-             SELECT A.BIOMETRIC_ID, 
-                    LASTNAME || ', ' || FIRSTNAME ||
-                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE '' END ||
-                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX ELSE '' END AS FULLNAME
-             FROM payroll_payout A
-             INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID 
-             WHERE (paydate = '{payDate:yyyy-MM-dd}' AND EMAIL_SENT = 1)
-             AND NOT EXISTS (
-                     SELECT 1
-                     FROM USER_ACCESSIBILITY UA
-                     WHERE UA.COMPANY = B.COMPANY
-                     AND UA.USERID = {userID})
-             ORDER BY A.BIOMETRIC_ID;"
+        Dim query As String = "
+         SELECT A.BIOMETRIC_ID,
+                B.LASTNAME || ', ' || B.FIRSTNAME ||
+                CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END ||
+                CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+         FROM payroll_payout A
+         INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID
+         WHERE (A.PAYDATE = @paydate AND A.EMAIL_SENT = 1)
+         AND NOT EXISTS (
+                 SELECT 1
+                 FROM USER_ACCESSIBILITY UA
+                 WHERE UA.COMPANY = B.COMPANY
+                 AND UA.USERID = @userId)
+         ORDER BY A.BIOMETRIC_ID;"
 
-        Using ds As DataSet = LoadSQL(query, "payroll_payout")
-            If ds.Tables(0).Rows.Count = 0 Then
+        Dim params As New List(Of FbParameter) From {
+        New FbParameter("@paydate", payDate.ToString("yyyy-MM-dd")),
+        New FbParameter("@userId", userID)
+    }
+
+        Using ds As DataSet = LoadSQL_Param(query, params, "payroll_payout")
+            If ds Is Nothing Then Exit Sub
+
+            If ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then
                 MsgBox("No payslips have been emailed.", MsgBoxStyle.Information, "Information")
                 Exit Sub
             End If
 
-            progressBarStart(ds.Tables(0).Rows.Count)
-
             Using fbd As New FolderBrowserDialog()
                 fbd.Description = "Select folder to save individual payslips"
                 If fbd.ShowDialog() <> DialogResult.OK Then Exit Sub
+
+                progressBarStart(ds.Tables(0).Rows.Count)
 
                 Dim folderPath As String = Path.Combine(fbd.SelectedPath, $"Payslips_{payDate:MMddyyyy}")
                 If Not Directory.Exists(folderPath) Then
@@ -1385,37 +1443,51 @@ Public Class frmPayout
     End Sub
 
     Private Sub Print_Payslip_By(tbl_column As String, column_value As String)
-        Dim payDate As DateTime = DateTime.Parse(Payslip_paydate_Combo.Text)
-        Dim query As String = $"Select A.*, B.*, B.id as emp_id,
-                                    LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE
-                                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                        ELSE ''
-                                    END || 
-                                    CASE 
-                                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                        ELSE ''
-                                    END AS FULLNAME 
-                                    FROM PAYROLL_PAYOUT A 
-                                    INNER JOIN TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRIC_ID   
-                                    WHERE (PAYDATE = '{payDate:yyyy-MM-dd}' AND EMAIL_SENT = 1 AND B.{tbl_column} = '{column_value}')                           
-                                    AND NOT EXISTS (
-                                            SELECT 1
-                                            FROM USER_ACCESSIBILITY UA
-                                            WHERE UA.COMPANY = B.COMPANY
-                                            AND UA.USERID = {userID});"
+        Dim allowedColumns As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"COMPANY", "BRANCHCODE", "BIOMETRICID"}
+        If Not allowedColumns.Contains(tbl_column) Then
+            MsgBox("Invalid filter column.", MsgBoxStyle.Exclamation, "Error")
+            Exit Sub
+        End If
 
-        Using ds As DataSet = LoadSQL(query, "payroll_payout")
-            If ds.Tables(0).Rows.Count = 0 Then
+        Dim payDate As DateTime = DateTime.Parse(Payslip_paydate_Combo.Text)
+        Dim query As String = $"SELECT A.BIOMETRIC_ID,
+                                B.LASTNAME || ', ' || B.FIRSTNAME ||
+                                CASE
+                                    WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.'
+                                    ELSE ''
+                                END ||
+                                CASE
+                                    WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX
+                                    ELSE ''
+                                END AS FULLNAME
+                                FROM PAYROLL_PAYOUT A
+                                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID
+                                WHERE (A.PAYDATE = @paydate AND A.EMAIL_SENT = 1 AND B.{tbl_column} = @colVal)
+                                AND NOT EXISTS (
+                                        SELECT 1
+                                        FROM USER_ACCESSIBILITY UA
+                                        WHERE UA.COMPANY = B.COMPANY
+                                        AND UA.USERID = @userId);"
+
+        Dim params As New List(Of FbParameter) From {
+        New FbParameter("@paydate", payDate.ToString("yyyy-MM-dd")),
+        New FbParameter("@colVal", column_value),
+        New FbParameter("@userId", userID)
+    }
+
+        Using ds As DataSet = LoadSQL_Param(query, params, "payroll_payout")
+            If ds Is Nothing Then Exit Sub
+
+            If ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then
                 MsgBox("No payslips have been emailed.", MsgBoxStyle.OkOnly, "Information")
                 Exit Sub
             End If
 
-            progressBarStart(ds.Tables(0).Rows.Count)
-
             Using fbd As New FolderBrowserDialog()
                 fbd.Description = "Select folder to save individual payslips"
                 If fbd.ShowDialog() <> DialogResult.OK Then Exit Sub
+
+                progressBarStart(ds.Tables(0).Rows.Count)
 
                 Dim folderPath As String = Path.Combine(fbd.SelectedPath, $"Payslips_{payDate:MMddyyyy}")
                 If Not Directory.Exists(folderPath) Then
@@ -1444,34 +1516,39 @@ Public Class frmPayout
     End Sub
 
     Private Sub Payslip_All(Optional allActive As Boolean = False)
-        Dim activeString As String = If(allActive, "AND EMP_STATUS <> 'INACTIVE'", "")
+        Dim activeString As String = If(allActive, "AND B.EMP_STATUS <> 'INACTIVE'", "")
         Dim payDate As DateTime = DateTime.Parse(Payslip_paydate_Combo.Text)
 
         Dim query As String = $"
-        SELECT A.BIOMETRIC_ID, 
-               LASTNAME || ', ' || FIRSTNAME ||
-               CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE '' END ||
-               CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX ELSE '' END AS FULLNAME
-        FROM payroll_payout A
-        INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID
-        {activeString}
-        WHERE (paydate = '{payDate:yyyy-MM-dd}' AND EMAIL_SENT IS NULL)
-        AND NOT EXISTS (
-                SELECT 1
-                FROM USER_ACCESSIBILITY UA
-                WHERE UA.COMPANY = B.COMPANY
-                AND UA.USERID = {userID})
-        ORDER BY A.BIOMETRIC_ID;"
+    SELECT A.BIOMETRIC_ID,
+           B.LASTNAME || ', ' || B.FIRSTNAME ||
+           CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END ||
+           CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+    FROM payroll_payout A
+    INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID
+    WHERE (A.PAYDATE = @paydate AND A.EMAIL_SENT IS NULL)
+    {activeString}
+    AND NOT EXISTS (
+            SELECT 1
+            FROM USER_ACCESSIBILITY UA
+            WHERE UA.COMPANY = B.COMPANY
+            AND UA.USERID = @userId)
+    ORDER BY A.BIOMETRIC_ID;"
 
-        Using ds As DataSet = LoadSQL(query, "payroll_payout")
-            If ds.Tables(0).Rows.Count = 0 Then
+        Dim params As New List(Of FbParameter) From {
+        New FbParameter("@paydate", payDate.ToString("yyyy-MM-dd")),
+        New FbParameter("@userId", userID)
+    }
+
+        Using ds As DataSet = LoadSQL_Param(query, params, "payroll_payout")
+            If ds Is Nothing Then Exit Sub
+
+            If ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then
                 MsgBox("All emails have been sent already!", MsgBoxStyle.Information, "Information")
                 Exit Sub
             End If
 
             progressBarStart(ds.Tables(0).Rows.Count)
-
-            Dim counter As Integer = 0
 
             For Each dr As DataRow In ds.Tables(0).Rows
                 Dim bioId As String = dr("BIOMETRIC_ID").ToString()
@@ -1480,6 +1557,7 @@ Public Class frmPayout
                 Dim recipient As String = GetEmail_recipient(bioId).Trim
                 If Not Regex.IsMatch(recipient, "\A[\w\.-]+@[\w\.-]+\.\w{2,}\Z", RegexOptions.IgnoreCase) Then
                     MsgBox(fullName & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
+                    frmMainForm.AppProgressBar.Value += 1
                     Continue For
                 End If
 
@@ -1492,15 +1570,15 @@ Public Class frmPayout
 
                 ' ==== EMAIL SEND ====
                 Send_Email(
-                    byteViewer:=pdfBytes,
-                    recipient_Email:=recipient,
-                    recipient_Name:=fullName,
-                    paydate:=payDate.ToString("MMMM dd, yyyy"),
-                    BodyText:=BodyText_RichB.Text,
-                    subjectt:=$"{payDate:MMMM dd, yyyy} PAYROLL",
-                    bio_no:=bioId,
-                    payrollDate:=Payslip_paydate_Combo.Text
-                )
+                byteViewer:=pdfBytes,
+                recipient_Email:=recipient,
+                recipient_Name:=fullName,
+                paydate:=payDate.ToString("MMMM dd, yyyy"),
+                BodyText:=BodyText_RichB.Text,
+                subjectt:=$"{payDate:MMMM dd, yyyy} PAYROLL",
+                bio_no:=bioId,
+                payrollDate:=Payslip_paydate_Combo.Text
+            )
 
                 frmMainForm.AppProgressBar.Value += 1
 
@@ -1514,60 +1592,69 @@ Public Class frmPayout
     End Sub
 
     Private Sub Payslip_By(tbl_column As String, column_value As String)
+        Dim allowedColumns As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"COMPANY", "BRANCHCODE", "BIOMETRICID"}
+        If Not allowedColumns.Contains(tbl_column) Then
+            MsgBox("Invalid filter column.", MsgBoxStyle.Exclamation, "Error")
+            Exit Sub
+        End If
 
         Dim recipient As String
         Dim datee As DateTime = DateTime.Parse(Payslip_paydate_Combo.Text)
 
-        Dim mysqll As String = $"Select A.*, B.*, B.id as emp_id,
-                                    LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE
-                                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                        ELSE ''
-                                    END || 
-                                    CASE 
-                                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                        ELSE ''
-                                    END AS FULLNAME 
-                                    FROM PAYROLL_PAYOUT A 
-                                    INNER JOIN TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRIC_ID   
-                                    WHERE (PAYDATE = '{datee:yyyy-MM-dd}' AND EMAIL_SENT IS NULL)
-                                    AND (PAYDATE = '{Payslip_paydate_Combo.Text}' and B.{tbl_column} = '{column_value}')                                 
-                                    AND NOT EXISTS (
-                                            SELECT 1
-                                            FROM USER_ACCESSIBILITY UA
-                                            WHERE UA.COMPANY = B.COMPANY
-                                            AND UA.USERID = {userID});"
+        Dim mysqll As String = $"SELECT A.*, B.*, B.id AS emp_id,
+                                B.LASTNAME || ', ' || B.FIRSTNAME ||
+                                CASE
+                                    WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.'
+                                    ELSE ''
+                                END ||
+                                CASE
+                                    WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX
+                                    ELSE ''
+                                END AS FULLNAME
+                                FROM PAYROLL_PAYOUT A
+                                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID
+                                WHERE (A.PAYDATE = @paydate AND A.EMAIL_SENT IS NULL)
+                                AND B.{tbl_column} = @colVal
+                                AND NOT EXISTS (
+                                        SELECT 1
+                                        FROM USER_ACCESSIBILITY UA
+                                        WHERE UA.COMPANY = B.COMPANY
+                                        AND UA.USERID = @userId);"
 
-        Using ds As DataSet = LoadSQL(mysqll, "payroll_payout")
-            If ds.Tables(0).Rows.Count > 0 Then
+        Dim params As New List(Of FbParameter) From {
+        New FbParameter("@paydate", datee.ToString("yyyy-MM-dd")),
+        New FbParameter("@colVal", column_value),
+        New FbParameter("@userId", userID)
+    }
+
+        Using ds As DataSet = LoadSQL_Param(mysqll, params, "payroll_payout")
+            If ds Is Nothing Then Exit Sub
+
+            If ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
                 progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    Dim bioId As String = dr("BIOMETRIC_ID").ToString()
+                    Dim namee As String = dr("FULLNAME").ToString()
 
-                        Dim namee = .Item("FULLNAME")
+                    LoadPayslip(bioId, Payslip_paydate_Combo.Text)
 
-                        LoadPayslip(.item("BIOMETRIC_ID"), Payslip_paydate_Combo.Text)
+                    recipient = GetEmail_recipient(bioId).Trim
 
-                        recipient = GetEmail_recipient(.item("BIOMETRIC_ID")).Trim
+                    CheckDeduction_Loans_IfZeroBalance(bioId)
 
-                        CheckDeduction_Loans_IfZeroBalance(.item("BIOMETRIC_ID"))
+                    Dim FoundMatch As Boolean = Regex.IsMatch(recipient, "\A(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\Z", RegexOptions.IgnoreCase)
 
-                        Dim FoundMatch As Boolean = Regex.IsMatch(recipient, "\A(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\Z", RegexOptions.IgnoreCase)
-
-                        If Not FoundMatch Then  '============= CHECK IF VALID EMAIL ADDRESS ============================
-                            MsgBox(namee & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
-                            Continue For
-
-                        Else                    '============== SEND TO EMAIL ADDRESS IF VALID ============================
-
-                            Send_Email(ReportViewer_payslip.LocalReport.Render("PDF"), recipient, namee, Payslip_paydate_Combo.Text, BodyText_RichB.Text, datee.ToString("MMMM dd, yyyy") & " PAYROLL", .item("BIOMETRIC_ID"), datee)
-
-                        End If
-
+                    If Not FoundMatch Then  '============= CHECK IF VALID EMAIL ADDRESS ============================
+                        MsgBox(namee & " has an invalid email address.", MsgBoxStyle.Exclamation, "INVALID")
                         frmMainForm.AppProgressBar.Value += 1
+                        Continue For
+                    Else                    '============== SEND TO EMAIL ADDRESS IF VALID ============================
+                        Send_Email(ReportViewer_payslip.LocalReport.Render("PDF"), recipient, namee, Payslip_paydate_Combo.Text, BodyText_RichB.Text, datee.ToString("MMMM dd, yyyy") & " PAYROLL", bioId, datee)
+                    End If
 
-                        SaveLogs($"PAYSLIP EMAILED TO {namee}({ .item("BIOMETRIC_ID")}), Payroll({datee.ToString("MMM dd, yyyy")})", frmMainForm.UserName_LBL.Text)
-                    End With
+                    frmMainForm.AppProgressBar.Value += 1
+
+                    SaveLogs($"PAYSLIP EMAILED TO {namee}({bioId}), Payroll({datee.ToString("MMM dd, yyyy")})", frmMainForm.UserName_LBL.Text)
                 Next
 
                 MsgBox("Email successfully sent ", MsgBoxStyle.Information, "Information")
@@ -1604,21 +1691,25 @@ Public Class frmPayout
                 .Columns.Add("PAGIBIG")
             End With
 
-            Dim sql As String = $"select RATE_DAILY, SSSNO, PHILHEALTHNO, TINNO, PAGIBIG, 
-                                    LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE
-                                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                        ELSE ''
-                                    END || 
-                                    CASE 
-                                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                        ELSE ''
-                                    END AS FULLNAME 
-                                    from TBL_EMPLOYEE A where BIOMETRICID = '{biometricID}';"
+            Dim sql As String = "SELECT RATE_DAILY, SSSNO, PHILHEALTHNO, TINNO, PAGIBIG,
+                                LASTNAME || ', ' || FIRSTNAME ||
+                                CASE
+                                    WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.'
+                                    ELSE ''
+                                END ||
+                                CASE
+                                    WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
+                                    ELSE ''
+                                END AS FULLNAME
+                                FROM TBL_EMPLOYEE A WHERE BIOMETRICID = @bioNo;"
+
+            Dim empParams As New List(Of FbParameter) From {
+                New FbParameter("@bioNo", biometricID)
+            }
 
             TestingScript_String(sql)
-            Using ds As DataSet = LoadSQL(sql, "TBL_EMPLOYEE")
-                If ds.Tables(0).Rows.Count > 0 Then
+            Using ds As DataSet = LoadSQL_Param(sql, empParams, "TBL_EMPLOYEE")
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
                     Dim data As DataRow = ds.Tables(0).Rows(0)
                     With data
 
@@ -1668,12 +1759,17 @@ Public Class frmPayout
             Dim NIGHT_RATE As Double = 0
             Dim TOTAL_NIGHT_RATE As Double = 0
 
-            Dim _mysql As String = $"select PRESENT_DAYS, REGHOLIDAY, SPECHOLIDAY, OVERTIME, LATE, UNDERTIME, SPECHOLIDAY_HRS, NIGHT_RATE
-                                    from payroll_attendance where BIOMETRICID = '{biometricID}' and paydate = '{paydatee}';"
+            Dim _mysql As String = "SELECT PRESENT_DAYS, REGHOLIDAY, SPECHOLIDAY, OVERTIME, LATE, UNDERTIME, SPECHOLIDAY_HRS, NIGHT_RATE
+                                FROM payroll_attendance WHERE BIOMETRICID = @bioNo AND PAYDATE = @paydate;"
+
+            Dim attParams As New List(Of FbParameter) From {
+                New FbParameter("@bioNo", biometricID),
+                New FbParameter("@paydate", date_pay.ToString("yyyy-MM-dd"))
+            }
 
             TestingScript_String(_mysql)
-            Using ds1 As DataSet = LoadSQL(_mysql, "payroll_attendance")
-                If ds1.Tables(0).Rows.Count > 0 Then
+            Using ds1 As DataSet = LoadSQL_Param(_mysql, attParams, "payroll_attendance")
+                If ds1 IsNot Nothing AndAlso ds1.Tables.Count > 0 AndAlso ds1.Tables(0).Rows.Count > 0 Then
                     Dim data As DataRow = ds1.Tables(0).Rows(0)
                     With data
 
@@ -1693,13 +1789,18 @@ Public Class frmPayout
                 End If
             End Using
 
-            Dim mysqll As String = $"select TOTAL_REGHOLIDAY, TOTAL_SPECHOLIDAY, TOTAL_ALLOWANCE, TOTAL_NIGHT_RATE, SSS_COMP, PAGIBIG_COMP, PHILHEALTH_COMP,
-                                            TOTAL_LATE_UT, TOTAL_BASIC, TOTAL_OVERTIME, GROSS_AMOUNT, NET_PAY
-                                    from payroll_payout where BIOMETRIC_ID = '{biometricID}' and paydate = '{paydatee}';"
+            Dim mysqll As String = "SELECT TOTAL_REGHOLIDAY, TOTAL_SPECHOLIDAY, TOTAL_ALLOWANCE, TOTAL_NIGHT_RATE, SSS_COMP, PAGIBIG_COMP, PHILHEALTH_COMP,
+                                        TOTAL_LATE_UT, TOTAL_BASIC, TOTAL_OVERTIME, GROSS_AMOUNT, NET_PAY
+                                FROM payroll_payout WHERE BIOMETRIC_ID = @bioNo AND PAYDATE = @paydate;"
+
+            Dim payoutParams As New List(Of FbParameter) From {
+                New FbParameter("@bioNo", biometricID),
+                New FbParameter("@paydate", date_pay.ToString("yyyy-MM-dd"))
+            }
 
             TestingScript_String(mysqll)
-            Using ds2 As DataSet = LoadSQL(mysqll, "payroll_payout")
-                If ds2.Tables(0).Rows.Count > 0 Then
+            Using ds2 As DataSet = LoadSQL_Param(mysqll, payoutParams, "payroll_payout")
+                If ds2 IsNot Nothing AndAlso ds2.Tables.Count > 0 AndAlso ds2.Tables(0).Rows.Count > 0 Then
                     Dim data As DataRow = ds2.Tables(0).Rows(0)
                     With data
 
@@ -1758,37 +1859,40 @@ Public Class frmPayout
                 .Columns.Add("AMOUNT")
             End With
 
-            Dim nonBonusAllowance As Double = 0
-            Dim excludedBonus As Double = 0
+            Dim nonBonusAllowance As Decimal = 0D
+            Dim excludedBonus As Decimal = 0D
 
-            If isExist_String("RECORDED_ALLOW_DEDUC", $"WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' AND TRANSAC_NAME = 'ALLOWANCE'") Then
+            Dim mysql_1 As String = "SELECT AMOUNT, CATEGORY FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = @bioNo AND PAYDATE = @paydate AND TRANSAC_NAME = 'ALLOWANCE'"
+            Dim allowParams As New List(Of FbParameter) From {
+                New FbParameter("@bioNo", biometricID),
+                New FbParameter("@paydate", date_pay.ToString("yyyy-MM-dd"))
+            }
 
-                Dim mysql_1 As String = $"SELECT AMOUNT, CATEGORY FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' AND TRANSAC_NAME = 'ALLOWANCE'"
+            TestingScript_String(mysql_1)
+            Using ds3 As DataSet = LoadSQL_Param(mysql_1, allowParams, "RECORDED_ALLOW_DEDUC")
+                If ds3 IsNot Nothing AndAlso ds3.Tables.Count > 0 AndAlso ds3.Tables(0).Rows.Count > 0 Then
+                    For Each dr As DataRow In ds3.Tables(0).Rows
+                        Dim cat As String = If(IsDBNull(dr("CATEGORY")), "", dr("CATEGORY").ToString())
+                        Dim amountt As Decimal = ParseDecimalSafe(dr("AMOUNT"))
 
-                TestingScript_String(mysql_1)
-                Using ds3 As DataSet = LoadSQL(mysql_1, "RECORDED_ALLOW_DEDUC")
-                    If ds3.Tables(0).Rows.Count > 0 Then
-                        For Each dr In ds3.Tables(0).Rows
-                            Dim cat As String = dr("CATEGORY").ToString()
-                            Dim amountt As Double = CDbl(dr("AMOUNT"))
-
-                            If cat.ToUpper().Contains("LOYALTY") Then
-                                excludedBonus += amountt
-                            Else
-                                nonBonusAllowance += amountt
-                                dt_allowance.Rows.Add(cat, amountt.ToString("N"))
-                            End If
-                        Next
-                    End If
-                End Using
-            End If
+                        If cat.ToUpper().Contains("LOYALTY") Then
+                            excludedBonus += amountt
+                        Else
+                            nonBonusAllowance += amountt
+                            dt_allowance.Rows.Add(cat, amountt.ToString("N"))
+                        End If
+                    Next
+                End If
+            End Using
 
             ' Ibawas ang bonus sa displayed Total Allowance at Net Pay kung kasama ito sa PAYROLL_PAYOUT
-            If excludedBonus > 0 AndAlso total_Allowance >= (nonBonusAllowance + excludedBonus) Then
-                total_Allowance -= excludedBonus
+            Dim totalAllowDec As Decimal = Math.Round(Convert.ToDecimal(total_Allowance), 2, MidpointRounding.AwayFromZero)
+            If excludedBonus > 0D AndAlso totalAllowDec >= (nonBonusAllowance + excludedBonus) Then
+                totalAllowDec -= excludedBonus
+                total_Allowance = CDbl(totalAllowDec)
                 If dt_attendance.Rows.Count > 0 Then
-                    Dim currentNet As Decimal = CDec(dt_attendance.Rows(0)("NET_PAY"))
-                    dt_attendance.Rows(0)("NET_PAY") = (currentNet - CDec(excludedBonus)).ToString("N")
+                    Dim currentNet As Decimal = ParseDecimalSafe(dt_attendance.Rows(0)("NET_PAY"))
+                    dt_attendance.Rows(0)("NET_PAY") = (currentNet - excludedBonus).ToString("N")
                 End If
             End If
 
@@ -1808,57 +1912,59 @@ Public Class frmPayout
             Dim total_deduction As Decimal = 0
             Dim mysql_ As String
 
-            '================================================ DEDUCTIONS ================================================ 
-            If isExist_String("RECORDED_ALLOW_DEDUC", $"WHERE BIO_NO = '{biometricID}' AND PAYDATE = '{paydatee}' and TRANSAC_NAME = 'DEDUCTION'") Then  '=======m MDIFIED DEDUCTION (ON/OFF) 
+            '================================================ DEDUCTIONS ================================================  
 
-                mysql_ = $"select CATEGORY, AMOUNT, R_DEDUC_ID FROM RECORDED_ALLOW_DEDUC where BIO_NO = '{biometricID}' and PAYDATE = '{paydatee}' and TRANSAC_NAME = 'DEDUCTION'"
+            mysql_ = "SELECT CATEGORY, AMOUNT, R_DEDUC_ID FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = @bioNo AND PAYDATE = @paydate AND TRANSAC_NAME = 'DEDUCTION'"
+            Dim deducParams As New List(Of FbParameter) From {
+                New FbParameter("@bioNo", biometricID),
+                New FbParameter("@paydate", date_pay.ToString("yyyy-MM-dd"))
+            }
 
-                TestingScript_String(mysql_)
-                Using ds4 As DataSet = LoadSQL(mysql_, "RECORDED_ALLOW_DEDUC")
-                    If ds4.Tables(0).Rows.Count > 0 Then
-                        For Each dr In ds4.Tables(0).Rows
-                            With dr
+            TestingScript_String(mysql_)
+            Using ds4 As DataSet = LoadSQL_Param(mysql_, deducParams, "RECORDED_ALLOW_DEDUC")
+                If ds4 IsNot Nothing AndAlso ds4.Tables.Count > 0 AndAlso ds4.Tables(0).Rows.Count > 0 Then
+                    For Each dr In ds4.Tables(0).Rows
+                        With dr
 
-                                Dim category As String = .item("CATEGORY")
-                                Dim amountt As Decimal = .item("AMOUNT")
-                                Dim balance As Decimal = 0
-                                Dim partial_payment As Decimal = 0
+                            Dim category As String = .item("CATEGORY")
+                            Dim amountt As Decimal = .item("AMOUNT")
+                            Dim balance As Decimal = 0
+                            Dim partial_payment As Decimal = 0
 
-                                '=================== IF HAS PARTIAL PAYMENT SA DEDUCTION ==============
-                                If IsDBNull(.item("R_DEDUC_ID")) Then
-                                    Console.WriteLine("NO PARTIAL PAYMENT")
+                            '=================== IF HAS PARTIAL PAYMENT SA DEDUCTION ==============
+                            If IsDBNull(.item("R_DEDUC_ID")) Then
+                                Console.WriteLine("NO PARTIAL PAYMENT")
+                            Else
+                                partial_payment = GetTotal("AMOUNT", $" PARTIAL_PAYMENT WHERE DEDUCT_ID = '{ .item("R_DEDUC_ID")}'")
+                            End If
+
+                            Dim R_DEDUCT_ID As Integer = IIf(IsDBNull(.item("R_DEDUC_ID")), 0, .item("R_DEDUC_ID"))
+
+                            If category.Contains("MP2") Or category.Contains("MAXICARE") Then
+                            ElseIf .item("CATEGORY") = "SSS LOAN" Then
+                                balance = GetBalance_Deduction(biometricID, .item("CATEGORY"), R_DEDUCT_ID, paydatee) - partial_payment
+                            ElseIf .item("CATEGORY") = "PAG-IBIG LOAN" Then
+                                balance = GetBalance_Deduction(biometricID, .item("CATEGORY"), R_DEDUCT_ID, paydatee) - partial_payment
+                            Else
+                                If R_DEDUCT_ID = 0 And category <> "SBU" Then
+                                    balance = 0
+                                ElseIf category = "Charges" Then
+                                    'balance = GetBalance_Deduction(biometricID, .item("CATEGORY"), R_DEDUCT_ID)
                                 Else
-                                    partial_payment = GetTotal("AMOUNT", $" PARTIAL_PAYMENT WHERE DEDUCT_ID = '{ .item("R_DEDUC_ID")}'")
-                                End If
-
-                                Dim R_DEDUCT_ID As Integer = IIf(IsDBNull(.item("R_DEDUC_ID")), 0, .item("R_DEDUC_ID"))
-
-                                If category.Contains("MP2") Or category.Contains("MAXICARE") Then
-                                ElseIf .item("CATEGORY") = "SSS LOAN" Then
                                     balance = GetBalance_Deduction(biometricID, .item("CATEGORY"), R_DEDUCT_ID, paydatee) - partial_payment
-                                ElseIf .item("CATEGORY") = "PAG-IBIG LOAN" Then
-                                    balance = GetBalance_Deduction(biometricID, .item("CATEGORY"), R_DEDUCT_ID, paydatee) - partial_payment
-                                Else
-                                    If R_DEDUCT_ID = 0 And category <> "SBU" Then
-                                        balance = 0
-                                    ElseIf category = "Charges" Then
-                                        'balance = GetBalance_Deduction(biometricID, .item("CATEGORY"), R_DEDUCT_ID)
-                                    Else
-                                        balance = GetBalance_Deduction(biometricID, .item("CATEGORY"), R_DEDUCT_ID, paydatee) - partial_payment
-                                    End If
                                 End If
+                            End If
 
-                                dt_deduction.Rows.Add(category.TrimEnd, amountt.ToString(”N”), balance.ToString(”N”))
+                            dt_deduction.Rows.Add(category.TrimEnd, amountt.ToString(”N”), balance.ToString(”N”))
 
-                                total_deduction += amountt
+                            total_deduction += amountt
 
-                            End With
-                        Next
-                    End If
-                End Using
-            End If
+                        End With
+                    Next
+                End If
+            End Using
 
-            Dim rds_deduction As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet4", dt_deduction)
+                Dim rds_deduction As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet4", dt_deduction)
             ReportViewer_payslip.LocalReport.DataSources.Add(rds_deduction)
 
             '============================================ PAYDATE, REGHOLIDAY AND SPECHOLIDAY ================================ 
@@ -1946,14 +2052,19 @@ Public Class frmPayout
                 R.AMOUNT
             FROM RECORDED_ALLOW_DEDUC R
             INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = R.BIO_NO
-            WHERE R.BIO_NO = '{biometricID}'
-              AND R.PAYDATE = '{date_pay:yyyy-MM-dd}'
+            WHERE R.BIO_NO = @bioNo
+              AND R.PAYDATE = @paydate
               AND R.TRANSAC_NAME = 'ALLOWANCE'
               AND R.CATEGORY = 'Loyalty & Performance Bonus {date_pay.Year}';"
 
+            Dim params As New List(Of FbParameter) From {
+                 New FbParameter("@bioNo", biometricID),
+                 New FbParameter("@paydate", date_pay.ToString("yyyy-MM-dd"))
+             }
+
             TestingScript_String(sql)
-            Using ds As DataSet = LoadSQL(sql, "RECORDED_ALLOW_DEDUC")
-                If ds.Tables(0).Rows.Count = 0 Then Return False
+            Using ds As DataSet = LoadSQL_Param(sql, params, "RECORDED_ALLOW_DEDUC")
+                If ds Is Nothing OrElse ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then Return False
 
                 For Each dr As DataRow In ds.Tables(0).Rows
                     dt_bonus.Rows.Add(

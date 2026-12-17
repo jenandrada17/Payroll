@@ -1,4 +1,5 @@
-﻿Imports System.Configuration
+﻿Imports System.Collections.Generic
+Imports System.Configuration
 Imports FirebirdSql.Data.FirebirdClient
 
 Module Database
@@ -11,34 +12,7 @@ Module Database
     Dim scr_val As Integer
 
     Private language() As String =
-        {"Connection error failed."} 'verification if the database is connected.
-
-    'Friend Function LoadSQL(ByVal mySql As String, Optional ByVal tblName As String = "QuickSQL") As DataSet
-    '    Dim da As FbDataAdapter
-    '    Dim ds As New DataSet, fillData As String = tblName
-    '    Try
-    '        DbOpen() 'open the database.
-
-    '        Try
-    '            da = New FbDataAdapter(mySql, con)
-    '            da.Fill(ds, fillData)
-    '        Catch ex As Exception
-
-    '            MsgBox(ex.ToString)
-
-    '        End Try
-
-    '        DbClose()
-
-    '        Return ds
-    '    Catch ex As FbException
-    '        Console.WriteLine(">>>>>" & mySql)
-    '        MessageBox.Show($"[{ex.ErrorCode.ToString}] - {ex.Message}", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
-    '        'Log_Report("LoadSQL - " & ex.ToString)
-    '        ds = Nothing
-    '        Return ds
-    '    End Try
-    'End Function
+        {"Connection error failed."} 'verification if the database is connected. 
 
     Friend Function LoadSQL(ByVal mySql As String, Optional ByVal tblName As String = "QuickSQL") As DataSet
         Dim ds As New DataSet()
@@ -63,60 +37,6 @@ Module Database
 
         Return ds
     End Function
-
-    'Public Sub DbClose()
-    '    con.Close()
-    'End Sub
-
-    'Public Sub DbOpen()
-    '    conStr = ConfigurationManager.ConnectionStrings("FbConString").ConnectionString.ToString
-
-    '    Try
-    '        con = New FbConnection(conStr)
-    '        con.Open()
-    '    Catch ex As FbException
-    '        MsgBox(language(0) & ex.ErrorCode & vbCrLf & ex.Message.ToString, vbCritical, "Connecting Error")
-    '        con.Dispose()
-    '        Exit Sub
-    '    Catch ex As Exception
-    '        MsgBox(language(0) & ex.HResult & vbCrLf & ex.Message.ToString, vbCritical, "Connecting Error")
-    '        con.Dispose()
-    '        Exit Sub
-    '    End Try
-    'End Sub
-
-    'Friend Function SaveEntry(ByVal dsEntry As DataSet, Optional ByVal isNew As Boolean = True) As Boolean
-    '    Try
-    '        If dsEntry Is Nothing Then Return False
-
-    '        DbOpen()
-
-    '        Dim da As FbDataAdapter
-    '        Dim mySql As String, fillData As String
-    '        Dim ds As DataSet = dsEntry
-
-    '        For Each dsTable As DataTable In dsEntry.Tables
-    '            fillData = dsTable.TableName
-    '            mySql = "SELECT * FROM " & fillData
-    '            If Not isNew Then
-    '                Dim colName As String = dsTable.Columns(0).ColumnName
-    '                Dim idx As Integer = dsTable.Rows(0).Item(0)
-    '                mySql &= String.Format(" WHERE {0} = {1}", colName, idx)
-    '            End If
-
-    '            da = New FbDataAdapter(mySql, con)
-    '            Dim cb As New FbCommandBuilder(da)
-    '            cb.ConflictOption = ConflictOption.CompareRowVersion
-    '            da.Update(ds, fillData)
-    '        Next
-
-    '        DbClose()
-    '        Return True
-    '    Catch ex As FbException
-    '        MessageBox.Show($"[{ex.ErrorCode.ToString}] - {ex.Message}", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
-    '        Return False
-    '    End Try
-    'End Function
 
     Friend Function SaveEntry(ByVal dsEntry As DataSet, Optional ByVal isNew As Boolean = True) As Boolean
         If dsEntry Is Nothing Then Return False
@@ -186,30 +106,77 @@ Module Database
         Catch ex As Exception
             con.Dispose()
             MsgBox(language(0) + vbCrLf + ex.Message.ToString, vbCritical, "Connecting Error")
-            'Log_Report(ex.Message.ToString)
             Exit Sub
         End Try
     End Sub
 
     Public Sub RunCommand(ByVal sql As String)
-
-        conStr = ConfigurationManager.ConnectionStrings("FbConString").ConnectionString.ToString
-
-        con = New FbConnection(conStr)
-
-        Dim cmd As FbCommand = New FbCommand(sql, con)
+        Dim localConStr As String = ConfigurationManager.ConnectionStrings("FbConString").ConnectionString
+        conStr = localConStr
 
         Try
-            con.Open()
-            cmd.ExecuteNonQuery()
-            con.Close()
+            Using localCon As New FbConnection(localConStr)
+                localCon.Open()
+                Using cmd As New FbCommand(sql, localCon)
+                    cmd.ExecuteNonQuery()
+                End Using
+            End Using
         Catch ex As Exception
             MsgBox(ex.ToString, MsgBoxStyle.Critical)
-            'Log_Report(String.Format("[{0}] - ", sql) & ex.ToString)
-            con.Dispose()
-            Exit Sub
+        End Try
+    End Sub
+
+    Friend Function LoadSQL_Param(ByVal mySql As String, ByVal params As List(Of FbParameter), Optional ByVal tblName As String = "QuickSQL") As DataSet
+        Dim ds As New DataSet()
+        Dim localConStr As String = ConfigurationManager.ConnectionStrings("FbConString").ConnectionString
+
+        Try
+            Using localCon As New FbConnection(localConStr)
+                localCon.Open()
+                Using cmd As New FbCommand(mySql, localCon)
+                    If params IsNot Nothing Then
+                        For Each p As FbParameter In params
+                            cmd.Parameters.Add(p)
+                        Next
+                    End If
+                    Using da As New FbDataAdapter(cmd)
+                        da.Fill(ds, tblName)
+                    End Using
+                End Using
+            End Using
+        Catch ex As FbException
+            Console.WriteLine("Firebird SQL Error: " & ex.Message)
+            MessageBox.Show($"[{ex.ErrorCode}] - {ex.Message}", "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            ds = Nothing
+        Catch ex As Exception
+            Console.WriteLine("General Error: " & ex.Message)
+            MessageBox.Show(ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            ds = Nothing
         End Try
 
-    End Sub
+        Return ds
+    End Function
+
+    Public Function RunCommand_Param(ByVal sql As String, ByVal params As List(Of FbParameter)) As Boolean
+        Dim localConStr As String = ConfigurationManager.ConnectionStrings("FbConString").ConnectionString
+
+        Try
+            Using localCon As New FbConnection(localConStr)
+                localCon.Open()
+                Using cmd As New FbCommand(sql, localCon)
+                    If params IsNot Nothing Then
+                        For Each p As FbParameter In params
+                            cmd.Parameters.Add(p)
+                        Next
+                    End If
+                    cmd.ExecuteNonQuery()
+                End Using
+            End Using
+            Return True
+        Catch ex As Exception
+            MsgBox(ex.ToString, MsgBoxStyle.Critical)
+            Return False
+        End Try
+    End Function
 
 End Module

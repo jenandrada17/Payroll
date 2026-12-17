@@ -59,23 +59,21 @@ Module Public_Function
         Select Case gotoForm
             Case FormName.Attendance
                 Try
-                    Dim instForm As frmAttendance = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmAttendance").SingleOrDefault()
-                    instForm.Load_Attendance(emp, empNo)
+                    Dim instForm As frmAttendance = Application.OpenForms.OfType(Of frmAttendance)().FirstOrDefault()
 
                     If instForm Is Nothing Then
-                        instForm = DirectCast(CreateObjectInstance("frmAttendance"), Form)
+                        instForm = DirectCast(CreateObjectInstance("frmAttendance"), frmAttendance)
                         instForm.MdiParent = frmMainForm
                         frmMainForm.pNavigate.Controls.Add(instForm)
                         frmMainForm.pNavigate.Tag = instForm
-                        instForm.Show()
                         instForm.Dock = DockStyle.Fill
-                        instForm.BringToFront()
-                    Else
-                        instForm.BringToFront()
+                        instForm.Show()
                     End If
 
+                    instForm.Load_Attendance(emp, empNo)
+                    instForm.BringToFront()
                 Catch ex As Exception
-                    Console.WriteLine(ex.ToString)
+                    MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
                 End Try
         End Select
     End Sub
@@ -84,23 +82,21 @@ Module Public_Function
         Select Case gotoForm
             Case FormName.Schedule
                 Try
-                    Dim instForm As frmSchedule = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmSchedule").SingleOrDefault()
-                    instForm.Load_Schedule(emp)
+                    Dim instForm As frmSchedule = Application.OpenForms.OfType(Of frmSchedule)().FirstOrDefault()
 
                     If instForm Is Nothing Then
-                        instForm = DirectCast(CreateObjectInstance("frmSchedule"), Form)
+                        instForm = DirectCast(CreateObjectInstance("frmSchedule"), frmSchedule)
                         instForm.MdiParent = frmMainForm
                         frmMainForm.pNavigate.Controls.Add(instForm)
                         frmMainForm.pNavigate.Tag = instForm
-                        instForm.Show()
                         instForm.Dock = DockStyle.Fill
-                        instForm.BringToFront()
-                    Else
-                        instForm.BringToFront()
+                        instForm.Show()
                     End If
 
+                    instForm.Load_Schedule(emp)
+                    instForm.BringToFront()
                 Catch ex As Exception
-
+                    MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
                 End Try
         End Select
     End Sub
@@ -109,23 +105,21 @@ Module Public_Function
         Select Case gotoForm
             Case FormName.Payout
                 Try
-                    Dim instForm_ As frmPayout = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmPayout").SingleOrDefault()
-                    instForm_.Load_Payout(emp, paydate, empNo)
+                    Dim instForm_ As frmPayout = Application.OpenForms.OfType(Of frmPayout)().FirstOrDefault()
 
                     If instForm_ Is Nothing Then
-                        instForm_ = DirectCast(CreateObjectInstance("frmPayout"), Form)
+                        instForm_ = DirectCast(CreateObjectInstance("frmPayout"), frmPayout)
                         instForm_.MdiParent = frmMainForm
                         frmMainForm.pNavigate.Controls.Add(instForm_)
                         frmMainForm.pNavigate.Tag = instForm_
-                        instForm_.Show()
                         instForm_.Dock = DockStyle.Fill
-                        instForm_.BringToFront()
-                    Else
-                        instForm_.BringToFront()
+                        instForm_.Show()
                     End If
 
+                    instForm_.Load_Payout(emp, paydate, empNo)
+                    instForm_.BringToFront()
                 Catch ex As Exception
-
+                    MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
                 End Try
         End Select
     End Sub
@@ -134,23 +128,21 @@ Module Public_Function
         Select Case gotoForm
             Case FormName.Settings
                 Try
-                    Dim instForm_ As frmSettings = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmSettings").SingleOrDefault()
-                    instForm_.Load_Settings(emp, tabName)
+                    Dim instForm_ As frmSettings = Application.OpenForms.OfType(Of frmSettings)().FirstOrDefault()
 
                     If instForm_ Is Nothing Then
-                        instForm_ = DirectCast(CreateObjectInstance("frmSettings"), Form)
+                        instForm_ = DirectCast(CreateObjectInstance("frmSettings"), frmSettings)
                         instForm_.MdiParent = frmMainForm
                         frmMainForm.pNavigate.Controls.Add(instForm_)
                         frmMainForm.pNavigate.Tag = instForm_
-                        instForm_.Show()
                         instForm_.Dock = DockStyle.Fill
-                        instForm_.BringToFront()
-                    Else
-                        instForm_.BringToFront()
+                        instForm_.Show()
                     End If
 
+                    instForm_.Load_Settings(emp, tabName)
+                    instForm_.BringToFront()
                 Catch ex As Exception
-
+                    MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
                 End Try
         End Select
     End Sub
@@ -159,23 +151,21 @@ Module Public_Function
         Select Case gotoForm
             Case FormName.Allowance
                 Try
-                    Dim instForm_ As frmAllowance = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmAllowance").SingleOrDefault()
-                    instForm_.Load_Allowance(emp, tabName)
+                    Dim instForm_ As frmAllowance = Application.OpenForms.OfType(Of frmAllowance)().FirstOrDefault()
 
                     If instForm_ Is Nothing Then
-                        instForm_ = DirectCast(CreateObjectInstance("frmAllowance"), Form)
+                        instForm_ = DirectCast(CreateObjectInstance("frmAllowance"), frmAllowance)
                         instForm_.MdiParent = frmMainForm
                         frmMainForm.pNavigate.Controls.Add(instForm_)
                         frmMainForm.pNavigate.Tag = instForm_
-                        instForm_.Show()
                         instForm_.Dock = DockStyle.Fill
-                        instForm_.BringToFront()
-                    Else
-                        instForm_.BringToFront()
+                        instForm_.Show()
                     End If
 
+                    instForm_.Load_Allowance(emp, tabName)
+                    instForm_.BringToFront()
                 Catch ex As Exception
-
+                    MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
                 End Try
         End Select
     End Sub
@@ -184,23 +174,21 @@ Module Public_Function
         Select Case gotoForm
             Case FormName.Loans
                 Try
-                    Dim instForm_ As frmLoan = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmLoan").SingleOrDefault()
-                    instForm_.Load_Contrib_Loan(emp, tabName)
+                    Dim instForm_ As frmLoan = Application.OpenForms.OfType(Of frmLoan)().FirstOrDefault()
 
                     If instForm_ Is Nothing Then
-                        instForm_ = DirectCast(CreateObjectInstance("frmLoan"), Form)
+                        instForm_ = DirectCast(CreateObjectInstance("frmLoan"), frmLoan)
                         instForm_.MdiParent = frmMainForm
                         frmMainForm.pNavigate.Controls.Add(instForm_)
                         frmMainForm.pNavigate.Tag = instForm_
-                        instForm_.Show()
                         instForm_.Dock = DockStyle.Fill
-                        instForm_.BringToFront()
-                    Else
-                        instForm_.BringToFront()
+                        instForm_.Show()
                     End If
 
+                    instForm_.Load_Contrib_Loan(emp, tabName)
+                    instForm_.BringToFront()
                 Catch ex As Exception
-
+                    MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
                 End Try
         End Select
     End Sub
@@ -259,42 +247,6 @@ Module Public_Function
         fsEsk.Close()
     End Sub
 
-#End Region
-
-#Region "TO DELETE"
-
-    'Friend Sub Send_Email(byteViewer As Byte(), recipient_Email As String, recipient_Name As String, paydate As String, BodyText As String, subjectt As String, Optional bio_no As String = "", Optional payrollDate As String = "", Optional isBonus As Boolean = False)
-    '    Try
-    '        Dim email As String = GetEmail()
-    '        Dim password As String = GetPassword()
-
-    '        Using smtpClient As New SmtpClient("smtp.gmail.com", 587)
-    '            smtpClient.UseDefaultCredentials = False
-    '            smtpClient.Credentials = New Net.NetworkCredential(email, password)
-    '            smtpClient.EnableSsl = True
-
-    '            Using mail As New MailMessage(email, recipient_Email)
-    '                mail.Subject = subjectt
-    '                mail.IsBodyHtml = False
-    '                mail.Body = BodyText
-
-    '                Using memoryStream As New MemoryStream(byteViewer)
-    '                    memoryStream.Seek(0, SeekOrigin.Begin)
-    '                    Dim attachment = New Attachment(memoryStream, recipient_Name & ".pdf", "application/pdf")
-    '                    mail.Attachments.Add(attachment)
-
-    '                    smtpClient.Send(mail)
-    '                    'Thread.Sleep(3000) ' Delay to avoid throttling or connection issues
-    '                End Using
-    '            End Using
-    '        End Using
-
-    '        If bio_no <> "" Then UpdateEMAIL_SENT(bio_no, payrollDate)
-
-    '    Catch ex As Exception
-    '        MsgBox("Error sending to " & recipient_Email & vbCrLf & ex.Message, MsgBoxStyle.Critical, "Email Error")
-    '    End Try
-    'End Sub
 #End Region
 
     Friend Sub Send_Email(byteViewer As Byte(), recipient_Email As String, recipient_Name As String, paydate As String, BodyText As String, subjectt As String, Optional bio_no As String = "", Optional payrollDate As String = "", Optional isBonus As Boolean = False)
@@ -709,11 +661,11 @@ Module Public_Function
 
     Friend Sub SaveToFOlder(path As String, byteViewer As Byte())
         Try
-            Dim newFile As New FileStream(path, FileMode.Create)
-            newFile.Write(byteViewer, 0, byteViewer.Length)
-            newFile.Close()
+            Using newFile As New FileStream(path, FileMode.Create, FileAccess.Write)
+                newFile.Write(byteViewer, 0, byteViewer.Length)
+            End Using
         Catch ex As Exception
-            MsgBox(ex.ToString, MsgBoxStyle.Exclamation)
+            MsgBox(ex.Message, MsgBoxStyle.Exclamation, "File Save Error")
         End Try
     End Sub
 #End Region
@@ -833,7 +785,7 @@ Module Public_Function
 #End Region
 
     Friend Function ValidServerConnection()
-        Dim connectionString As String = "User=SYSDBA;Password=masterkey;Database=hodb;DataSource=PGC-Encashment;Port=3050;Dialect=3;Charset=UTF8;Pooling=true"
+        Dim connectionString As String = "User=sysdba;Password=masterkey;Database=hodb;DataSource=PGC-Encashment;Port=3050;Dialect=3;Charset=UTF8;Pooling=true"
 
         Try
             Using con As New FbConnection(connectionString)

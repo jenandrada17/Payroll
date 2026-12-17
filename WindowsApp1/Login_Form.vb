@@ -1,26 +1,40 @@
-﻿Public Class Login_Form
+﻿Imports System.Collections.Generic
+Imports FirebirdSql.Data.FirebirdClient
+
+Public Class Login_Form
 
     Dim loginNo As Integer
 
     Private Sub btnLogin_Click(sender As Object, e As EventArgs) Handles btnLogin.Click
-        If txtUser.Text <> Nothing And txtPass.Text <> Nothing Then
-            Dim user As String = validLogin(txtUser.Text, txtPass.Text)
-            If user <> Nothing Then
-                frmMainForm.UserName_LBL.Text = user
-                loginNo = 0
+        If txtUser.Text <> Nothing AndAlso txtPass.Text <> Nothing Then
+            Dim mysql As String = "SELECT ID, USER_FULLNAME FROM PAYROLL_USER WHERE USERNAME = @username AND PASSWORD = @password"
+            Dim params As New List(Of FbParameter) From {
+                New FbParameter("@username", txtUser.Text),
+                New FbParameter("@password", EncryptString(txtPass.Text))
+            }
 
-                Dim idx As Integer = GetData_Integer("ID", $"PAYROLL_USER where USERNAME = '{txtUser.Text}' AND PASSWORD = '{EncryptString(txtPass.Text)}'")
-                frmMainForm.UserName_LBL.Tag = idx
-                userID = idx
+            Using ds As DataSet = LoadSQL_Param(mysql, params, "PAYROLL_USER")
+                If ds Is Nothing Then Exit Sub
 
-                txtUser.Clear()
-                txtPass.Clear()
-                Close()
-                frmMainForm.Accessibility(idx)
-            Else
-                loginNo += 1
-                MsgBox("Invalid Username or password", MsgBoxStyle.Critical, "Error")
-            End If
+                If ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                    Dim dr As DataRow = ds.Tables(0).Rows(0)
+                    Dim idx As Integer = Convert.ToInt32(dr("ID"))
+                    Dim user As String = If(IsDBNull(dr("USER_FULLNAME")), "", dr("USER_FULLNAME").ToString())
+
+                    frmMainForm.UserName_LBL.Text = user
+                    frmMainForm.UserName_LBL.Tag = idx
+                    userID = idx
+                    loginNo = 0
+
+                    txtUser.Clear()
+                    txtPass.Clear()
+                    Close()
+                    frmMainForm.Accessibility(idx)
+                Else
+                    loginNo += 1
+                    MsgBox("Invalid Username or password", MsgBoxStyle.Critical, "Error")
+                End If
+            End Using
         Else
             MsgBox("Please complete username and password", MsgBoxStyle.Exclamation, "Error")
         End If
@@ -28,12 +42,16 @@
 
     Friend Function validLogin(user As String, pass As String) As String
         Dim username As String = Nothing
-        Dim mysql As String = $"Select * from PAYROLL_USER where USERNAME = '{user}' and PASSWORD = '{EncryptString(pass)}'"
-        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_USER")
-            If ds.Tables(0).Rows.Count > 0 Then
-                With ds.Tables(0).Rows(0)
-                    username = .Item("USER_FULLNAME")
-                End With
+        Dim mysql As String = "SELECT USER_FULLNAME FROM PAYROLL_USER WHERE USERNAME = @username AND PASSWORD = @password"
+        Dim params As New List(Of FbParameter) From {
+            New FbParameter("@username", user),
+            New FbParameter("@password", EncryptString(pass))
+        }
+
+        Using ds As DataSet = LoadSQL_Param(mysql, params, "PAYROLL_USER")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim val As Object = ds.Tables(0).Rows(0)("USER_FULLNAME")
+                username = If(IsDBNull(val), Nothing, val.ToString())
             End If
         End Using
 
