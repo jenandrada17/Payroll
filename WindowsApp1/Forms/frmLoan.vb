@@ -15,6 +15,15 @@ Public Class frmLoan
     Dim allowMove As Boolean = False
     Dim moveLocation As New Point
 
+    Dim isDeducLoaded As Boolean = False
+    Dim isSSSLoaded As Boolean = False
+    Dim isPagibigLoaded As Boolean = False
+    Dim isMp2Loaded As Boolean = False
+    Dim isMaxicareLoaded As Boolean = False
+    Dim isSBULoaded As Boolean = False
+    Dim isSOALoaded As Boolean = False
+    Dim isAttachmentLoaded As Boolean = False
+
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         Try
             Dim instForm As Form = Application.OpenForms.OfType(Of Form)().Where(Function(frm) frm.Name = "frmNewEmployee").SingleOrDefault()
@@ -38,14 +47,14 @@ Public Class frmLoan
     End Sub
 
     Private Sub frmLoan_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Lists_deduction(Deduc_list)
-        Load_Loans(SSSLoan_LV, "PAYROLL_DEDUCTION", "SSS LOAN")
-        Load_Loans(Pagibig_List, "PAYROLL_DEDUCTION", "PAG-IBIG LOAN")
-        Load_Other_Deduction(Mp2_List, "PAYROLL_OTHER_DEDUCTION", "MP2")
-        Load_Other_Deduction(Maxicare_List, "PAYROLL_OTHER_DEDUCTION", "MAXICARE")
-        Lists_SBU(SBU_LV)
-        PopulateINACTIVE_Employees(gridSOA)
-        PopulateSOA_Attachment(grid_Attachment)
+        EnableDoubleBuffer(Deduc_list)
+        EnableDoubleBuffer(SSSLoan_LV)
+        EnableDoubleBuffer(Pagibig_List)
+        EnableDoubleBuffer(Mp2_List)
+        EnableDoubleBuffer(Maxicare_List)
+        EnableDoubleBuffer(SBU_LV)
+        EnableDoubleBuffer(gridSOA)
+        EnableDoubleBuffer(grid_Attachment)
 
         DateCharges_DTP.Value = Today
         SSS_Date_DTP.Value = Today
@@ -53,6 +62,15 @@ Public Class frmLoan
         Mp2Date_dtp.Value = Today
         MaxDate_dtp.Value = Today
         SBU_Date_dtp.Value = Today
+    End Sub
+
+    Private Sub frmLoan_Shown(sender As Object, e As EventArgs) Handles Me.Shown
+        Me.BeginInvoke(New Action(AddressOf LoadActiveTab))
+    End Sub
+
+    Private Sub EnableDoubleBuffer(ctrl As Control)
+        Dim prop = ctrl.GetType().GetProperty("DoubleBuffered", Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic)
+        If prop IsNot Nothing Then prop.SetValue(ctrl, True, Nothing)
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Cancel_btn.Click
@@ -671,9 +689,9 @@ Public Class frmLoan
                 PartialAmount_txt.Clear()
                 txtPartialPaymentRemarks.Clear()
                 Partial_Panel.Visible = False
-                Lists_deduction(Deduc_list)
-                Load_Loans(SSSLoan_LV, "PAYROLL_DEDUCTION", "SSS LOAN")
-                Load_Loans(Pagibig_List, "PAYROLL_DEDUCTION", "PAG-IBIG LOAN")
+                If isDeducLoaded Then Lists_deduction(Deduc_list)
+                If isSSSLoaded Then Load_Loans(SSSLoan_LV, "PAYROLL_DEDUCTION", "SSS LOAN")
+                If isPagibigLoaded Then Load_Loans(Pagibig_List, "PAYROLL_DEDUCTION", "PAG-IBIG LOAN")
             End If
         End If
     End Sub
@@ -696,7 +714,60 @@ Public Class frmLoan
 
     Private Sub Loans_Tab_SelectedIndexChanged(sender As Object, e As EventArgs) Handles Loans_Tab.SelectedIndexChanged
         Partial_Panel.Visible = False
+        LoadActiveTab()
     End Sub
+
+    Private Sub LoadActiveTab()
+        Dim tab As TabPage = Loans_Tab.SelectedTab
+        If tab Is Nothing Then Exit Sub
+
+        Cursor = Cursors.WaitCursor
+        Try
+            If Not isDeducLoaded AndAlso IsInTab(tab, Deduc_list) Then
+                Lists_deduction(Deduc_list)
+                isDeducLoaded = True
+            End If
+            If Not isSSSLoaded AndAlso IsInTab(tab, SSSLoan_LV) Then
+                Load_Loans(SSSLoan_LV, "PAYROLL_DEDUCTION", "SSS LOAN")
+                isSSSLoaded = True
+            End If
+            If Not isPagibigLoaded AndAlso IsInTab(tab, Pagibig_List) Then
+                Load_Loans(Pagibig_List, "PAYROLL_DEDUCTION", "PAG-IBIG LOAN")
+                isPagibigLoaded = True
+            End If
+            If Not isMp2Loaded AndAlso IsInTab(tab, Mp2_List) Then
+                Load_Other_Deduction(Mp2_List, "PAYROLL_OTHER_DEDUCTION", "MP2")
+                isMp2Loaded = True
+            End If
+            If Not isMaxicareLoaded AndAlso IsInTab(tab, Maxicare_List) Then
+                Load_Other_Deduction(Maxicare_List, "PAYROLL_OTHER_DEDUCTION", "MAXICARE")
+                isMaxicareLoaded = True
+            End If
+            If Not isSBULoaded AndAlso IsInTab(tab, SBU_LV) Then
+                Lists_SBU(SBU_LV)
+                isSBULoaded = True
+            End If
+            If Not isSOALoaded AndAlso IsInTab(tab, gridSOA) Then
+                PopulateINACTIVE_Employees(gridSOA)
+                isSOALoaded = True
+            End If
+            If Not isAttachmentLoaded AndAlso IsInTab(tab, grid_Attachment) Then
+                PopulateSOA_Attachment(grid_Attachment)
+                isAttachmentLoaded = True
+            End If
+        Finally
+            Cursor = Cursors.Default
+        End Try
+    End Sub
+
+    Private Function IsInTab(tp As TabPage, ctrl As Control) As Boolean
+        Dim cur As Control = ctrl
+        While cur IsNot Nothing
+            If cur Is tp Then Return True
+            cur = cur.Parent
+        End While
+        Return False
+    End Function
 
     Private Sub PartialPaymentPagMenuItem_Click(sender As Object, e As EventArgs) Handles PartialPaymentPagMenuItem.Click
         Dim name As String = Pagibig_List.Items(Pagibig_List.FocusedItem.Index).SubItems(0).Text

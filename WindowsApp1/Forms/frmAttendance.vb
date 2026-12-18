@@ -380,7 +380,7 @@ Public Class frmAttendance
 
     Private Sub Save_BTN_Click(sender As Object, e As EventArgs) Handles Save_BTN.Click
         If Not BiometricID_TXT.Text = "" Then
-            Calculate_BTN.PerformClick()
+            CalculateAttendance()
             Dim result As DialogResult = MsgBox($"Record for {Name_TXT.Text} will be Save/Updated, proceed anyway?", MessageBoxButtons.YesNo)
             If result = DialogResult.Yes Then
 
@@ -411,7 +411,7 @@ Public Class frmAttendance
                         Dim LateApproved As Boolean = False
                         If row.Cells(1).Style.ForeColor = Color.Blue Then LateApproved = True
 
-                        SaveDTR(BiometricID_TXT.Text, Paydate, dateOnly.ToString("d"),
+                        SaveDTR(BiometricID_TXT.Text, PAYROLL, dateOnly.ToString("d"),
                             row.Cells(1).Value, row.Cells(2).Value, row.Cells(3).Value, row.Cells(4).Value, LateApproved, row.Cells(1).Tag)
 
                         '============================== TOTAL SPECIAL HOLIDAY BASE ON TOTAL HOURS OF DUTY ====================
@@ -438,12 +438,12 @@ Public Class frmAttendance
                     'End If
 
                     If CDbl(row.Cells(2).Tag) > 0 Then
-                        SaveSIL(BiometricID_TXT.Text, CDate(row.Tag).ToString("d"), CDbl(row.Cells(2).Tag), Paydate)
+                        SaveSIL(BiometricID_TXT.Text, CDate(row.Tag).ToString("d"), CDbl(row.Cells(2).Tag), PAYROLL)
                     End If
                 Next
 
                 '===================================== MINIMUM CHANGED =================================
-                If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{paydate_}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{BiometricID_TXT.Text}' AND MINIMUM_RATE_UPDATED_AT = '{paydate_}'") Then
+                If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{PAYROLL}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{BiometricID_TXT.Text}' AND MINIMUM_RATE_UPDATED_AT = '{PAYROLL}'") Then
                     Dim old_days As Double
                     old_days = (temp_present * 8) - temp_half
                     old_days = old_days / 8
@@ -1288,9 +1288,7 @@ Public Class frmAttendance
                 '======================== HOLIDAY ============================ 
                 Dim regHol_additional As Double = IIf(String.IsNullOrWhiteSpace(RegHol7_TXT.Text), 0, RegHol7_TXT.Text)
                 Dim regHol_deduction As Double = IIf(String.IsNullOrWhiteSpace(txtRegHolDeduction.Text), 0, txtRegHolDeduction.Text)    'ABSENT BEFORE/AFTER REGULAR HOLIDAY
-                Dim RHOLIDAY As Double = (REGHolidayCount(starting_date, ending_date) + regHol_additional)
-
-                If RHOLIDAY > 0 Then RHOLIDAY -= regHol_deduction   'PREVENT NEGATIVE VALUE (WHEN THERE'S NO REGULAR HOLIDAY)
+                Dim RHOLIDAY As Double = Math.Max(0, (REGHolidayCount(starting_date, ending_date) + regHol_additional) - regHol_deduction)
 
                 Dim specHoliday_hrs As Double = IIf(String.IsNullOrWhiteSpace(SpecHol7_TXT.Text), 0, SpecHol7_TXT.Text)
                 Dim SHOLIDAY As Double = 0
@@ -1334,19 +1332,22 @@ Public Class frmAttendance
 
                 Dim totalDays As Double = IIf(String.IsNullOrWhiteSpace(Days7_TXT.Text), 0, Days7_TXT.Text)
 
+                NEW_RATE_REGHOLIDAY_COVERED = Math.Max(0, Math.Min(RHOLIDAY, NEW_RATE_REGHOLIDAY_COVERED))
+                NEW_RATE_SPECHOLIDAY_COVERED = Math.Max(0, Math.Min(specHoliday_hrs, NEW_RATE_SPECHOLIDAY_COVERED))
+
                 '===================================== MINIMUM CHANGED =================================
-                If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{paydate_}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{Bio7_TXT.Text}' AND MINIMUM_RATE_UPDATED_AT = '{paydate_}'") Then
-                    Dim new_days As Double = NEW_RATE_DAYS_COVERED
-                    Dim old_days As Double = totalDays - new_days
+                If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{PAYROLL}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{Bio7_TXT.Text}' AND MINIMUM_RATE_UPDATED_AT = '{PAYROLL}'") Then
+                    Dim new_days As Double = Math.Max(0, Math.Min(totalDays, NEW_RATE_DAYS_COVERED))
+                    Dim old_days As Double = Math.Max(0, totalDays - new_days)
 
-                    Dim new_overtime As Double = NEW_RATE_OT_COVERED
-                    Dim old_overtime As Double = overtime - new_overtime
+                    Dim new_overtime As Double = Math.Max(0, Math.Min(overtime, NEW_RATE_OT_COVERED))
+                    Dim old_overtime As Double = Math.Max(0, overtime - new_overtime)
 
-                    Dim new_late As Double = NEW_RATE_LATE_COVERED
-                    Dim old_late As Double = latee - new_late
+                    Dim new_late As Double = Math.Max(0, Math.Min(latee, NEW_RATE_LATE_COVERED))
+                    Dim old_late As Double = Math.Max(0, latee - new_late)
 
-                    Dim new_undertime As Double = NEW_RATE_UT_COVERED
-                    Dim old_undertime As Double = undertimee - new_undertime
+                    Dim new_undertime As Double = Math.Max(0, Math.Min(undertimee, NEW_RATE_UT_COVERED))
+                    Dim old_undertime As Double = Math.Max(0, undertimee - new_undertime)
 
                     Dim new_regHoliday As Double = NEW_RATE_REGHOLIDAY_COVERED
                     Dim new_specHoliday As Double = NEW_RATE_SPECHOLIDAY_COVERED
@@ -1443,7 +1444,7 @@ Public Class frmAttendance
 
         Attendance_Tab.SelectedIndex = 1
 
-        Calculate_BTN.PerformClick()
+        CalculateAttendance()
     End Sub
 
     Private Sub PIDaysX_btn_Click(sender As Object, e As EventArgs) Handles PIDaysX_btn.Click
@@ -1451,23 +1452,20 @@ Public Class frmAttendance
         PI_Days.Value = 0.0
     End Sub
 
-
     Private Sub DataGridView1_MouseClick(sender As Object, e As MouseEventArgs) Handles DataGridView1.MouseClick
-        Dim row As DataGridViewRow = DataGridView1.Rows(DataGridView1.CurrentRow.Index)
         If e.Button = MouseButtons.Right Then
-
-            'If row.Cells(1).Style.ForeColor = Color.Blue Then
-            '    Menu_SILHalfDay.Text = "Disapproved"
-            'Else
-            '    Menu_SILHalfDay.Text = "Approved"
-            'End If 
+            Dim hit As DataGridView.HitTestInfo = DataGridView1.HitTest(e.X, e.Y)
+            If hit.RowIndex >= 0 Then
+                DataGridView1.ClearSelection()
+                DataGridView1.CurrentCell = DataGridView1.Rows(hit.RowIndex).Cells(Math.Max(0, hit.ColumnIndex))
+                DataGridView1.Rows(hit.RowIndex).Selected = True
+            End If
 
             If BiometricID_TXT.Text = "" Then
                 MsgBox("Please Enter Employee's Name.", MsgBoxStyle.Critical, "Error")
             Else
                 ContextMenu_SIL.Show(DataGridView1, New Point(e.X, e.Y))
             End If
-
         End If
     End Sub
 
@@ -1520,18 +1518,19 @@ Public Class frmAttendance
                 Dim undertime As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 6).Value), 0, eCell(row, 6).Value)
                 Dim specHoliday_hrs As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 7).Value), 0, eCell(row, 7).Value)
                 Dim nightRate As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 8).Value), 0, eCell(row, 8).Value)
-                Dim sil As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 9).Value), 0, eCell(row, 9).Value)
-                If sil > 5 Then sil = 5
 
                 emp_status = GetData("EMP_STATUS", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
                 dateEnded = GetData("DATE_ENDED", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
                 dateStarted = GetData("DATEHIRED", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
+
+                Dim sil As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 9).Value), 0, CDbl(eCell(row, 9).Value))
+                Dim maxBranchSil As Double = GetSILEntitlement(dateStarted, ending_date)
+                If sil > maxBranchSil Then sil = maxBranchSil
+
                 '======================== HOLIDAY ============================   
                 Dim regHol_additional As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 10).Value), 0, eCell(row, 10).Value)
                 Dim regHol_deduction As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 30).Value), 0, eCell(row, 30).Value)    'ABSENT BEFORE/AFTER REGULAR HOLIDAY
-                Dim regHoliday As Integer = (REGHolidayCount(starting_date, ending_date) + regHol_additional)
-
-                If regHoliday > 0 Then regHoliday -= regHol_deduction   'PREVENT NEGATIVE VALUE (WHEN THERE'S NO REGULAR HOLIDAY) 
+                Dim regHoliday As Double = Math.Max(0, (REGHolidayCount(starting_date, ending_date) + regHol_additional) - regHol_deduction)
 
                 Dim DUTY_RESTDAY As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 11).Value), 0, eCell(row, 11).Value)
                 Dim DUTY_SPEC_RESTDAY As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 12).Value), 0, eCell(row, 12).Value)
@@ -1550,36 +1549,35 @@ Public Class frmAttendance
                 Dim DUTY_SPEC_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 22).Value), 0, eCell(row, 22).Value)
                 Dim DUTY_REG_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 23).Value), 0, eCell(row, 23).Value)
 
-                Dim NEW_RATE_DAYS_COVERED As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 24).Value), 0, eCell(row, 24).Value)
-                Dim NEW_RATE_LATE_COVERED As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 25).Value), 0, eCell(row, 25).Value)
-                Dim NEW_RATE_UT_COVERED As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 26).Value), 0, eCell(row, 26).Value)
-                Dim NEW_RATE_OT_COVERED As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 27).Value), 0, eCell(row, 27).Value)
-                Dim NEW_RATE_REGHOLIDAY_COVERED As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 28).Value), 0, eCell(row, 28).Value)
-                Dim NEW_RATE_SPECHOLIDAY_COVERED As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 29).Value), 0, eCell(row, 29).Value)
+                Dim NEW_RATE_DAYS_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 24).Value), 0, CDbl(eCell(row, 24).Value))
+                Dim NEW_RATE_LATE_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 25).Value), 0, CDbl(eCell(row, 25).Value))
+                Dim NEW_RATE_UT_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 26).Value), 0, CDbl(eCell(row, 26).Value))
+                Dim NEW_RATE_OT_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 27).Value), 0, CDbl(eCell(row, 27).Value))
+                Dim NEW_RATE_REGHOLIDAY_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 28).Value), 0, CDbl(eCell(row, 28).Value))
+                Dim NEW_RATE_SPECHOLIDAY_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 29).Value), 0, CDbl(eCell(row, 29).Value))
+
+                ' I-cap ang covered holidays para hindi lumagpas sa actual qualified holiday ng empleyado
+                NEW_RATE_REGHOLIDAY_COVERED = Math.Max(0, Math.Min(regHoliday, NEW_RATE_REGHOLIDAY_COVERED))
+                NEW_RATE_SPECHOLIDAY_COVERED = Math.Max(0, Math.Min(CDbl(specHoliday_hrs), NEW_RATE_SPECHOLIDAY_COVERED))
 
                 If totalDays <> 0 Then
                     RunCommand($"DELETE FROM PAYROLL_ATTENDANCE WHERE PAYDATE = '{payroll}' AND BRANCH_MANUAL = TRUE AND BIOMETRICID = {bioNo};")
                     RunCommand($"DELETE FROM PAYROLL_PAYOUT WHERE PAYDATE = '{payroll}' AND BIOMETRIC_ID = {bioNo};")
                     RunCommand($"DELETE FROM RECORDED_ALLOW_DEDUC WHERE PAYDATE = '{payroll}' AND BIO_NO = {bioNo};")
 
-                    ''===================================== MINIMUM CHANGED STARTING SEPTEMBER 1, 2022 =================================
-                    'If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{paydate_}'") Then
-                    '    SaveTemporary(bioNo, 0, totalDays, 0, overtime, 0, late, 0, undertime, 0, 0, payroll)
-                    'End If 
-
                     '===================================== MINIMUM CHANGED =================================
-                    If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{paydate_}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}' AND MINIMUM_RATE_UPDATED_AT = '{paydate_}'") Then
-                        Dim new_days As Double = NEW_RATE_DAYS_COVERED
-                        Dim old_days As Double = totalDays - new_days
+                    If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{payroll}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}' AND MINIMUM_RATE_UPDATED_AT = '{payroll}'") Then
+                        Dim new_days As Double = Math.Max(0, Math.Min(CDbl(totalDays), NEW_RATE_DAYS_COVERED))
+                        Dim old_days As Double = Math.Max(0, CDbl(totalDays) - new_days)
 
-                        Dim new_overtime As Double = NEW_RATE_OT_COVERED
-                        Dim old_overtime As Double = overtime - new_overtime
+                        Dim new_overtime As Double = Math.Max(0, Math.Min(CDbl(overtime), NEW_RATE_OT_COVERED))
+                        Dim old_overtime As Double = Math.Max(0, CDbl(overtime) - new_overtime)
 
-                        Dim new_late As Double = NEW_RATE_LATE_COVERED
-                        Dim old_late As Double = late - new_late
+                        Dim new_late As Double = Math.Max(0, Math.Min(CDbl(late), NEW_RATE_LATE_COVERED))
+                        Dim old_late As Double = Math.Max(0, CDbl(late) - new_late)
 
-                        Dim new_undertime As Double = NEW_RATE_UT_COVERED
-                        Dim old_undertime As Double = undertime - new_undertime
+                        Dim new_undertime As Double = Math.Max(0, Math.Min(CDbl(undertime), NEW_RATE_UT_COVERED))
+                        Dim old_undertime As Double = Math.Max(0, CDbl(undertime) - new_undertime)
 
                         Dim new_regHoliday As Double = NEW_RATE_REGHOLIDAY_COVERED
                         Dim new_specHoliday As Double = NEW_RATE_SPECHOLIDAY_COVERED
@@ -1668,106 +1666,49 @@ Public Class frmAttendance
         B_PI_Days.Value = 0.0
     End Sub
 
-    Private Sub SIL7_NUP_ValueChanged(sender As Object, e As EventArgs) Handles SIL7_NUP.ValueChanged
-        Dim totalMonths As Integer = CountYear_SIL(Bio7_TXT.Text, ending_date)
+    Private Sub ValidateBranchSIL()
+        If String.IsNullOrWhiteSpace(Bio7_TXT.Text) Then Exit Sub
 
-        If totalMonths >= 13 Then
-            Dim sil_this_paydate As Double = GetData_Integer("SIL", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{Bio7_TXT.Text}' AND PAYDATE = '{paydate_}'")
-            Dim total_SIL As Double = Count_SIL(Bio7_TXT.Text)
-            Dim additional_SIL As Double = CDbl(SIL7_NUP.Text)
-            Dim allowable_SIL As Double = 5 - (total_SIL - sil_this_paydate)
+        Dim activePayroll As Date = If(Paydate7_CB.SelectedIndex >= 0, CDate(Paydate7_CB.SelectedItem), Paydate)
+        Dim dateHiredStr As String = GetData("DATEHIRED", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{Bio7_TXT.Text}'")
+        Dim maxSIL As Double = GetSILEntitlement(dateHiredStr, ending_date)
 
-            If ((total_SIL - sil_this_paydate) + additional_SIL) <= 5 Then
-            Else
-                MsgBox($"Only {allowable_SIL} SIL is available. The rest have been used.", MsgBoxStyle.Critical, "Invalid")
-                SIL7_NUP.Value = allowable_SIL
-                Exit Sub
+        If maxSIL <= 0 Then
+            If SIL7_NUP.Value > 0 Then
+                MsgBox("Not yet allowed to avail SIL.", MsgBoxStyle.Critical, "Invalid")
+                SIL7_NUP.Value = 0
             End If
-
-        Else
-            MsgBox("Not yet allowed to avail SIL.", MsgBoxStyle.Critical, "Invalid")
-            SIL7_NUP.Value = 0
             Exit Sub
+        End If
+
+        Dim sil_this_paydate As Double = CDbl(GetData_Decimal("SIL", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{Bio7_TXT.Text}' AND PAYDATE = '{activePayroll.ToShortDateString}'"))
+        Dim total_SIL As Double = GetSILUsedInYear(Bio7_TXT.Text, activePayroll.Year)
+        Dim additional_SIL As Double = 0
+        Double.TryParse(SIL7_NUP.Text, additional_SIL)
+
+        Dim allowable_SIL As Double = Math.Max(0, maxSIL - (total_SIL - sil_this_paydate))
+
+        If additional_SIL > allowable_SIL Then
+            MsgBox($"Only {allowable_SIL} SIL is available. The rest have been used.", MsgBoxStyle.Critical, "Invalid")
+            SIL7_NUP.Value = CDec(allowable_SIL)
         End If
     End Sub
 
+    Private Sub SIL7_NUP_ValueChanged(sender As Object, e As EventArgs) Handles SIL7_NUP.ValueChanged
+        ValidateBranchSIL()
+    End Sub
+
     Private Sub SIL7_NUP_KeyDown(sender As Object, e As EventArgs) Handles SIL7_NUP.KeyDown
-        Dim totalMonths As Integer = CountYear_SIL(Bio7_TXT.Text, ending_date)
-
-        If totalMonths >= 13 Then
-            Dim sil_this_paydate As Double = GetData_Integer("SIL", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{Bio7_TXT.Text}' AND PAYDATE = '{paydate_}'")
-            Dim total_SIL As Double = Count_SIL(Bio7_TXT.Text)
-
-            Dim additional_SIL As Double = 0
-            If SIL7_NUP.Text <> Nothing Then additional_SIL = SIL7_NUP.Text     'IF THE USER ERASE THE INPUT SIL
-
-            Dim allowable_SIL As Double = 5 - (total_SIL - sil_this_paydate)
-
-            If ((total_SIL - sil_this_paydate) + additional_SIL) <= 5 Then
-            Else
-                MsgBox($"Only {allowable_SIL} SIL is available. The rest have been used.", MsgBoxStyle.Critical, "Invalid")
-                SIL7_NUP.Value = allowable_SIL
-                Exit Sub
-            End If
-
-        Else
-            MsgBox("Not yet allowed to avail SIL.", MsgBoxStyle.Critical, "Invalid")
-            SIL7_NUP.Value = 0
-            Exit Sub
-        End If
+        ValidateBranchSIL()
     End Sub
 
     Private previousValue As Integer
     Private Sub SIL7_NUP_MouseDown(sender As Object, e As EventArgs) Handles SIL7_NUP.MouseDown
-        Dim totalMonths As Integer = CountYear_SIL(Bio7_TXT.Text, ending_date)
-
-        If totalMonths >= 13 Then
-            Dim sil_this_paydate As Double = GetData_Integer("SIL", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{Bio7_TXT.Text}' AND PAYDATE = '{paydate_}'")
-            Dim total_SIL As Double = Count_SIL(Bio7_TXT.Text)
-
-            Dim additional_SIL As Double = 0
-            If SIL7_NUP.Text <> Nothing Then additional_SIL = SIL7_NUP.Text     'IF THE USER ERASE THE INPUT SIL
-
-            Dim allowable_SIL As Double = 5 - (total_SIL - sil_this_paydate)
-
-            If ((total_SIL - sil_this_paydate) + additional_SIL) <= 5 Then
-            Else
-                MsgBox($"Only {allowable_SIL} SIL is available. The rest have been used.", MsgBoxStyle.Critical, "Invalid")
-                SIL7_NUP.Value = allowable_SIL
-                Exit Sub
-            End If
-
-        Else
-            MsgBox("Not yet allowed to avail SIL.", MsgBoxStyle.Critical, "Invalid")
-            SIL7_NUP.Value = 0
-            Exit Sub
-        End If
+        ValidateBranchSIL()
     End Sub
 
     Private Sub SIL7_NUP_Enter(sender As Object, e As EventArgs) Handles SIL7_NUP.Enter
-        Dim totalMonths As Integer = CountYear_SIL(Bio7_TXT.Text, ending_date)
-
-        If totalMonths >= 13 Then
-            Dim sil_this_paydate As Double = GetData_Integer("SIL", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{Bio7_TXT.Text}' AND PAYDATE = '{paydate_}'")
-            Dim total_SIL As Double = Count_SIL(Bio7_TXT.Text)
-
-            Dim additional_SIL As Double = 0
-            If SIL7_NUP.Text <> Nothing Then additional_SIL = SIL7_NUP.Text     'IF THE USER ERASE THE INPUT SIL
-
-            Dim allowable_SIL As Double = 5 - (total_SIL - sil_this_paydate)
-
-            If ((total_SIL - sil_this_paydate) + additional_SIL) <= 5 Then
-            Else
-                MsgBox($"Only {allowable_SIL} SIL is available. The rest have been used.", MsgBoxStyle.Critical, "Invalid")
-                SIL7_NUP.Value = allowable_SIL
-                Exit Sub
-            End If
-
-        Else
-            MsgBox("Not yet allowed to avail SIL.", MsgBoxStyle.Critical, "Invalid")
-            SIL7_NUP.Value = 0
-            Exit Sub
-        End If
+        ValidateBranchSIL()
     End Sub
 
     Private Function IsFixedNoDutyDate(d As Date) As Boolean
@@ -1810,13 +1751,57 @@ Public Class frmAttendance
         Return checkDate
     End Function
 
-    Function IsPresent_FromGrid(workDate As Date) As Boolean
+    Function IsPresent_FromGrid(workDate As Date, Optional bioNo As String = "") As Boolean
         For Each r As DataGridViewRow In DataGridView1.Rows
-            If CDate(r.Tag) = workDate Then
-                Return CBool(r.Cells(5).Value)
+            If r.Tag IsNot Nothing AndAlso CDate(r.Tag).Date = workDate.Date Then
+                ' 1. Present (naka-check ang checkbox o may DTR punch sa Cells 1..4)
+                If r.Cells(5).Value IsNot Nothing AndAlso Not IsDBNull(r.Cells(5).Value) AndAlso CBool(r.Cells(5).Value) Then
+                    Return True
+                End If
+                If Not String.IsNullOrWhiteSpace(Convert.ToString(r.Cells(1).Value)) _
+                   OrElse Not String.IsNullOrWhiteSpace(Convert.ToString(r.Cells(2).Value)) _
+                   OrElse Not String.IsNullOrWhiteSpace(Convert.ToString(r.Cells(3).Value)) _
+                   OrElse Not String.IsNullOrWhiteSpace(Convert.ToString(r.Cells(4).Value)) Then
+                    Return True
+                End If
+
+                ' 2. Naka-SIL sa grid (Half Day = Aquamarine / 0.5, Whole Day = MediumAquamarine / 1)
+                Dim bgArgb As Integer = r.DefaultCellStyle.BackColor.ToArgb()
+                If bgArgb = Color.Aquamarine.ToArgb() OrElse bgArgb = Color.MediumAquamarine.ToArgb() Then
+                    Return True
+                End If
+                If r.Cells(2).Tag IsNot Nothing AndAlso IsNumeric(r.Cells(2).Tag) AndAlso CDbl(r.Cells(2).Tag) > 0 Then
+                    Return True
+                End If
+
+                ' 3. Naka-SIL sa PAYROLL_SCHEDULE (para sa shifting schedule)
+                If Not String.IsNullOrWhiteSpace(bioNo) AndAlso HasSIL_InSchedule(bioNo, workDate) Then
+                    Return True
+                End If
+
+                ' Purely absent
+                Return False
             End If
         Next
-        Return False ' date not found = absent
+
+        ' Kapag ang day before/after holiday ay nasa kabilang cutoff (wala sa current grid)
+        If Not String.IsNullOrWhiteSpace(bioNo) Then
+            If HasSIL_InDatabase(bioNo, workDate) OrElse HasSIL_InSchedule(bioNo, workDate) Then
+                Return True
+            End If
+        End If
+
+        Return False
+    End Function
+
+    Private Function HasSIL_InDatabase(bioNo As String, workDate As Date) As Boolean
+        If String.IsNullOrWhiteSpace(bioNo) Then Return False
+        Return DataeXIST($"PAYROLL_SIL WHERE BIONO = '{bioNo}' AND SIL_DATE = '{workDate:yyyy-MM-dd}' AND COALESCE(""COUNT"", 0) > 0")
+    End Function
+
+    Private Function HasSIL_InSchedule(bioNo As String, workDate As Date) As Boolean
+        If String.IsNullOrWhiteSpace(bioNo) Then Return False
+        Return DataeXIST($"PAYROLL_SCHEDULE WHERE BIO_NO = '{bioNo}' AND DATEE = '{workDate.ToShortDateString}' AND (UPPER(TIME_IN) = 'SIL' OR UPPER(TIME_OUT) = 'SIL')")
     End Function
 
     Private Function IsNotWorkingDay(d As Date) As Boolean
@@ -1861,8 +1846,9 @@ Public Class frmAttendance
             SIL_count = 5       'ONE YEAR IN SERVICE 
         End If
 
-        Dim usedSIL As Double = Overall_SIL_Used(bioNo)
-        Dim silPaydate As Double = Paydate_SIL_Used(bioNo, Paydate)
+        Dim activePayroll As Date = If(Paydate_ComboB.SelectedIndex >= 0, CDate(Paydate_ComboB.SelectedItem), Paydate)
+        Dim usedSIL As Double = GetSILUsedInYear(bioNo.ToString(), activePayroll.Year)
+        Dim silPaydate As Double = Paydate_SIL_Used(bioNo, activePayroll)
         Dim silExceptPaydate As Double = usedSIL - silPaydate
         Dim currentSIL As Double = CurrentSILCount()
         Dim totalSIL As Double = currentSIL + silExceptPaydate
@@ -1871,12 +1857,6 @@ Public Class frmAttendance
         If SIL_count > 0 Then
             Dim proposeSIL As Double = totalSIL + half_or_Whole_day
             If (allowable_SIL > 0) And (proposeSIL <= SIL_count) Then
-
-                'Dim present As Boolean = row.Cells(5).Value
-                'If present Then
-                '    MsgBox("This employee is present on this date.", MsgBoxStyle.Exclamation, "Invalid")
-                '    Exit Sub
-                'End If
 
                 If half_or_Whole_day = 0.5 Then
                     row.DefaultCellStyle.BackColor = Color.Aquamarine
@@ -1887,6 +1867,7 @@ Public Class frmAttendance
                 End If
 
                 SIL_LBL.Text = CurrentSILCount()
+                CalculateAttendance()
             Else
                 MsgBox($"Only {allowable_SIL} SIL is available. The rest have been used.", MsgBoxStyle.Critical, "No more available SIL")
             End If
@@ -1905,10 +1886,19 @@ Public Class frmAttendance
 
     Private Sub SIL_BTN_Click(sender As Object, e As EventArgs) Handles SIL_BTN.Click
         ClearSIL()
+        If Not String.IsNullOrWhiteSpace(Name_TXT.Text) Then
+            CalculateAttendance()
+        End If
     End Sub
 
     Private Sub Calculate_BTN_Click(sender As Object, e As EventArgs) Handles Calculate_BTN.Click
+        CalculateAttendance()
+    End Sub
+
+    Private Sub CalculateAttendance()
+        DataGridView1.EndEdit()
         If Name_TXT.Text <> Nothing Then
+            RegHolPresentNextWorkingDay.Visible = False
             TotalDays_LBL.Text = 0
             TotalRHoliday_LBL.Text = 0
             TotalRHoliday_LBL.Tag = 0
@@ -1979,37 +1969,49 @@ Public Class frmAttendance
 #End Region
 
                     '================================= CALCULATE HOLIDAYS ===============================
-                    If row.DefaultCellStyle.BackColor = Color.MediumOrchid Then
+                    If row.DefaultCellStyle.BackColor.ToArgb() = Color.MediumOrchid.ToArgb() Then
 
-                        Dim holidayDate As Date = CDate(row.Cells(0).Tag)
+                        Dim holidayDate As Date
+                        If row.Cells(0).Tag IsNot Nothing AndAlso IsDate(row.Cells(0).Tag) Then
+                            holidayDate = CDate(row.Cells(0).Tag).Date
+                        Else
+                            holidayDate = CDate(row.Tag).Date
+                        End If
 
-                        If holidayDate >= dateStarted Then
+                        Dim hiredDate As Date = Date.MinValue
+                        Dim hasHiredDate As Boolean = Date.TryParse(dateStarted, hiredDate)
+
+                        If Not hasHiredDate OrElse holidayDate >= hiredDate.Date Then
 
                             ' Get valid working days around holiday
                             Dim prevWorkDay As Date = GetPreviousWorkingDay(holidayDate)
                             Dim nextWorkDay As Date = GetNextWorkingDay(holidayDate)
 
-                            Dim presentBefore As Boolean = IsPresent_FromGrid(prevWorkDay)
-                            Dim presentAfter As Boolean = IsPresent_FromGrid(nextWorkDay)
+                            Dim presentBefore As Boolean = IsPresent_FromGrid(prevWorkDay, bioNum)
+                            Dim presentAfter As Boolean = IsPresent_FromGrid(nextWorkDay, bioNum)
 
-                            If prevWorkDay < CDate(starting_date) Then
-                                RegHolPresentNextWorkingDay.Visible = True
-                                cbPresentPrevNextWorkingDay.Text = $"Present on {CDate(starting_date).AddDays(-1):M}"
+                            If prevWorkDay < CDate(starting_date).Date Then
+                                If Not presentBefore Then
+                                    RegHolPresentNextWorkingDay.Visible = True
+                                    cbPresentPrevNextWorkingDay.Text = $"Present / SIL on {prevWorkDay:M}"
 
-                                If cbPresentPrevNextWorkingDay.Checked Then presentBefore = True
+                                    If cbPresentPrevNextWorkingDay.Checked Then presentBefore = True
+                                End If
                             End If
 
-                            If nextWorkDay > CDate(ending_date) Then
-                                RegHolPresentNextWorkingDay.Visible = True
-                                cbPresentPrevNextWorkingDay.Text = $"Present on {CDate(ending_date).AddDays(1):M}"
+                            If nextWorkDay > CDate(ending_date).Date Then
+                                If Not presentAfter Then
+                                    RegHolPresentNextWorkingDay.Visible = True
+                                    cbPresentPrevNextWorkingDay.Text = $"Present / SIL on {nextWorkDay:M}"
 
-                                If cbPresentPrevNextWorkingDay.Checked Then presentAfter = True
+                                    If cbPresentPrevNextWorkingDay.Checked Then presentAfter = True
+                                End If
                             End If
 
                             If presentBefore AndAlso presentAfter Then
-
                                 If emp_status = "INACTIVE" Then
-                                    If holidayDate <= CDate(dateEnded) Then
+                                    Dim endedDate As Date
+                                    If Date.TryParse(dateEnded, endedDate) AndAlso holidayDate <= endedDate.Date Then
                                         TotalRHoliday_LBL.Text = CInt(TotalRHoliday_LBL.Text) + 1
                                     Else
                                         Console.WriteLine("INACTIVE - HOLIDAY NOT INCLUDED")
@@ -2017,10 +2019,9 @@ Public Class frmAttendance
                                 Else
                                     TotalRHoliday_LBL.Text = CInt(TotalRHoliday_LBL.Text) + 1
                                 End If
-
                             Else
                                 TotalRHoliday_LBL.Tag = CInt(TotalRHoliday_LBL.Tag) + 1
-                                Console.WriteLine("HOLIDAY NOT COUNTED - ABSENT BEFORE AND AFTER")
+                                Console.WriteLine("HOLIDAY NOT COUNTED - ABSENT BEFORE OR AFTER")
                             End If
 
                         End If
@@ -2615,6 +2616,7 @@ Public Class frmAttendance
 
             '=========================================================================================================
 
+            ClearSIL()
             For Each oRow As DataGridViewRow In DataGridView1.Rows
                 oRow.Cells(5).Value = False
                 For cell As Integer = 1 To 4
@@ -2651,6 +2653,11 @@ Public Class frmAttendance
                     Next
                 End If
             End Using
+
+            Dim bioInt As Integer
+            If Integer.TryParse(biometric_No, bioInt) Then
+                GetSILDates(bioInt, paydate_)
+            End If
 
             TotalDays_LBL.Text = 0
             SIL_LBL.Text = 0
@@ -2807,11 +2814,12 @@ Public Class frmAttendance
                     If holidayDate >= dateStarted Then
 
                         ' Get valid working days around holiday
+
                         Dim prevWorkDay As Date = GetPreviousWorkingDay(holidayDate)
                         Dim nextWorkDay As Date = GetNextWorkingDay(holidayDate)
 
-                        Dim presentBefore As Boolean = IsPresent_FromGrid(prevWorkDay)
-                        Dim presentAfter As Boolean = IsPresent_FromGrid(nextWorkDay)
+                        Dim presentBefore As Boolean = IsPresent_FromGrid(prevWorkDay, biometric_No)
+                        Dim presentAfter As Boolean = IsPresent_FromGrid(nextWorkDay, biometric_No)
 
                         If presentBefore AndAlso presentAfter Then
 
@@ -3080,7 +3088,7 @@ Public Class frmAttendance
 
                 End With
 
-                Calculate_BTN.PerformClick()
+                CalculateAttendance()
 
                 Save_BTN.Tag = "UPDATED"
             Else

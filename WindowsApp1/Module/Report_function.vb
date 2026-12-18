@@ -1,13 +1,244 @@
-﻿Imports System.Globalization
+﻿Imports System.Collections.Generic
+Imports System.Globalization
+Imports System.Linq
 
 Module Report_function
 
-    Friend Function LoadDataTable_GensanJR(paydate As String) As DataTable
+    Private Class SummaryPayoutRow
+        Public PayoutOrder As Integer
+        Public BioId As String = ""
+        Public NetPay As Decimal = 0D
+        Public Company As String = ""
+        Public CompanyTrim As String = ""
+        Public PhotoCategory As String = ""
+        Public PhotoCategoryTrim As String = ""
+        Public HoCategory As String = ""
+        Public HoCategoryTrim As String = ""
+        Public HoCategoryIsNull As Boolean = True
+        Public CommonCategoryTrim As String = ""
+        Public CommonCategoryIsNull As Boolean = True
+        Public EmpBranchCode As String = ""
+        Public EmpBranchCodeTrim As String = ""
+        Public EmpBranchIsNull As Boolean = True
+        Public BrBranchCode As String = ""
+        Public BrBranchCodeTrim As String = ""
+        Public BrBranchIsNull As Boolean = True
+        Public BranchName As String = ""
+        Public BrCategory As String = ""
+        Public AddressRaw As String = ""
+        Public AddressTrim As String = ""
+        Public AddressIsNull As Boolean = True
+        Public Fullname As String = ""
+    End Class
 
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo ' === TITLE CASE ADDRESS
-        Dim total_email As Decimal = 0
+    Private Class BranchMapRow
+        Public BranchCode As String = ""
+        Public AddressTrim As String = ""
+        Public CategoryTrim As String = ""
+        Public CompanyTrim As String = ""
+    End Class
+
+    Private Class PercentageRow
+        Public Category As String = ""
+        Public Dalton As Decimal = 0D
+        Public Photo As Decimal = 0D
+        Public DavaoP As Decimal = 0D
+        Public Perfecom As Decimal = 0D
+        Public G3 As Decimal = 0D
+        Public Seven11 As Decimal = 0D
+        Public ComiToFuji As Decimal = 0D
+        Public Household As Decimal = 0D
+        Public Leasing As Decimal = 0D
+
+        Public Function GetByColumn(colName As String) As Decimal
+            Select Case colName.Trim().ToUpperInvariant()
+                Case "DALTON" : Return Dalton
+                Case "PHOTO" : Return Photo
+                Case "DAVAOP" : Return DavaoP
+                Case "PERFECOM" : Return Perfecom
+                Case "G3" : Return G3
+                Case "SEVEN11" : Return Seven11
+                Case "COMI_TO_FUJI" : Return ComiToFuji
+                Case "HOUSEHOLD" : Return Household
+                Case "LEASING" : Return Leasing
+                Case Else : Return 0D
+            End Select
+        End Function
+    End Class
+
+    Private Class SummarySnapshot
+        Public PayDateIso As String = ""
+        Public Rows As New List(Of SummaryPayoutRow)()
+        Public BranchRows As New List(Of BranchMapRow)()
+        Public Percentages As New Dictionary(Of String, PercentageRow)(StringComparer.OrdinalIgnoreCase)
+    End Class
+
+    Private activeSummarySnapshot As SummarySnapshot = Nothing
+
+    Private Function ParseDec(val As Object) As Decimal
+        If val Is Nothing OrElse IsDBNull(val) Then Return 0D
+        Dim d As Decimal = 0D
+        If Decimal.TryParse(val.ToString().Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, d) Then Return d
+        If Decimal.TryParse(val.ToString().Trim(), NumberStyles.Any, CultureInfo.CurrentCulture, d) Then Return d
+        Return 0D
+    End Function
+
+    Friend Sub BeginSummaryBatch(paydate As String)
+        activeSummarySnapshot = BuildSummarySnapshot(paydate)
+    End Sub
+
+    Friend Sub EndSummaryBatch()
+        activeSummarySnapshot = Nothing
+    End Sub
+
+    Private Function GetSnapshot(paydate As String) As SummarySnapshot
+        Dim iso As String = CDate(paydate).ToString("yyyy-MM-dd")
+        If activeSummarySnapshot IsNot Nothing AndAlso activeSummarySnapshot.PayDateIso = iso Then
+            Return activeSummarySnapshot
+        End If
+        Return BuildSummarySnapshot(paydate)
+    End Function
+
+    Private Function BuildSummarySnapshot(paydate As String) As SummarySnapshot
+        Dim snap As New SummarySnapshot()
+        snap.PayDateIso = CDate(paydate).ToString("yyyy-MM-dd")
+
+        ' 1. Isang query para sa lahat ng Payout rows sa napiling PAYDATE
+        Dim sqlPayout As String = $"SELECT
+                A.BIOMETRIC_ID,
+                COALESCE(A.NET_PAY, 0) AS NET_PAY,
+                C.BIOMETRICID,
+                C.COMPANY,
+                C.PHOTO_CATEGORY,
+                C.HO_CATEGORY,
+                C.COMMON_CATEGORY,
+                C.BRANCHCODE AS EMP_BRANCHCODE,
+                B.BRANCHCODE AS BR_BRANCHCODE,
+                B.BRANCHNAME,
+                B.CATEGORY AS BR_CATEGORY,
+                B.ADDRESS AS ADDRESS_,
+                C.LASTNAME || ', ' || C.FIRSTNAME ||
+                CASE WHEN C.MIDDLENAME IS NOT NULL AND C.MIDDLENAME <> '' THEN ' ' || LEFT(C.MIDDLENAME, 1) || '.' ELSE '' END ||
+                CASE WHEN C.SUFFIX IS NOT NULL AND C.SUFFIX <> '' THEN ' ' || C.SUFFIX ELSE '' END AS FULLNAME
+            FROM PAYROLL_PAYOUT A
+            INNER JOIN TBL_EMPLOYEE C ON C.BIOMETRICID = A.BIOMETRIC_ID
+            LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE
+            WHERE A.PAYDATE = '{snap.PayDateIso}'"
+
+        Using ds As DataSet = LoadSQL(sqlPayout, "PAYROLL_PAYOUT")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                Dim idx As Integer = 0
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    Dim r As New SummaryPayoutRow()
+                    r.PayoutOrder = idx
+                    idx += 1
+                    r.BioId = If(IsDBNull(dr("BIOMETRICID")), "", dr("BIOMETRICID").ToString().Trim())
+                    r.NetPay = ParseDec(dr("NET_PAY"))
+
+                    r.Company = If(IsDBNull(dr("COMPANY")), "", dr("COMPANY").ToString())
+                    r.CompanyTrim = r.Company.Trim()
+
+                    r.PhotoCategory = If(IsDBNull(dr("PHOTO_CATEGORY")), "", dr("PHOTO_CATEGORY").ToString())
+                    r.PhotoCategoryTrim = r.PhotoCategory.Trim()
+
+                    r.HoCategoryIsNull = IsDBNull(dr("HO_CATEGORY"))
+                    r.HoCategory = If(r.HoCategoryIsNull, "", dr("HO_CATEGORY").ToString())
+                    r.HoCategoryTrim = r.HoCategory.Trim()
+
+                    r.CommonCategoryIsNull = IsDBNull(dr("COMMON_CATEGORY"))
+                    r.CommonCategoryTrim = If(r.CommonCategoryIsNull, "", dr("COMMON_CATEGORY").ToString().Trim())
+
+                    r.EmpBranchIsNull = IsDBNull(dr("EMP_BRANCHCODE"))
+                    r.EmpBranchCode = If(r.EmpBranchIsNull, "", dr("EMP_BRANCHCODE").ToString())
+                    r.EmpBranchCodeTrim = r.EmpBranchCode.Trim()
+
+                    r.BrBranchIsNull = IsDBNull(dr("BR_BRANCHCODE"))
+                    r.BrBranchCode = If(r.BrBranchIsNull, "", dr("BR_BRANCHCODE").ToString())
+                    r.BrBranchCodeTrim = r.BrBranchCode.Trim()
+
+                    r.BranchName = If(IsDBNull(dr("BRANCHNAME")), "", dr("BRANCHNAME").ToString())
+                    r.BrCategory = If(IsDBNull(dr("BR_CATEGORY")), "", dr("BR_CATEGORY").ToString())
+
+                    r.AddressIsNull = IsDBNull(dr("ADDRESS_"))
+                    r.AddressRaw = If(r.AddressIsNull, "", dr("ADDRESS_").ToString())
+                    r.AddressTrim = r.AddressRaw.Trim()
+
+                    r.Fullname = If(IsDBNull(dr("FULLNAME")), "", dr("FULLNAME").ToString())
+                    snap.Rows.Add(r)
+                Next
+            End If
+        End Using
+
+        ' 2. Isang maliit na query para sa branch grouping (kapalit ng paulit-ulit na GetList_Branch)
+        Dim sqlBranches As String = "SELECT DISTINCT A.BRANCHCODE, A.ADDRESS, A.CATEGORY, B.COMPANY " &
+                                    "FROM PAYROLL_CITY_BRANCH A " &
+                                    "INNER JOIN TBL_EMPLOYEE B ON A.BRANCHCODE = B.BRANCHCODE " &
+                                    "WHERE A.BRANCHCODE IS NOT NULL AND A.ADDRESS IS NOT NULL"
+        Using dsB As DataSet = LoadSQL(sqlBranches, "PAYROLL_CITY_BRANCH")
+            If dsB IsNot Nothing AndAlso dsB.Tables.Count > 0 Then
+                For Each dr As DataRow In dsB.Tables(0).Rows
+                    snap.BranchRows.Add(New BranchMapRow With {
+                        .BranchCode = dr("BRANCHCODE").ToString().Trim(),
+                        .AddressTrim = dr("ADDRESS").ToString().Trim(),
+                        .CategoryTrim = If(IsDBNull(dr("CATEGORY")), "", dr("CATEGORY").ToString().Trim()),
+                        .CompanyTrim = If(IsDBNull(dr("COMPANY")), "", dr("COMPANY").ToString().Trim())
+                    })
+                Next
+            End If
+        End Using
+
+        ' 3. Isang query sa PAYROLL_PERCENTAGEE (~12 rows lang, kapalit ng 6x Get_PGC + Realty queries)
+        Using dsP As DataSet = LoadSQL("SELECT * FROM PAYROLL_PERCENTAGEE", "PAYROLL_PERCENTAGEE")
+            If dsP IsNot Nothing AndAlso dsP.Tables.Count > 0 Then
+                For Each dr As DataRow In dsP.Tables(0).Rows
+                    If Not IsDBNull(dr("CATEGORY")) Then
+                        Dim catKey As String = dr("CATEGORY").ToString().Trim()
+                        If catKey <> "" Then
+                            snap.Percentages(catKey) = New PercentageRow With {
+                                .Category = catKey,
+                                .Dalton = ParseDec(dr("DALTON")),
+                                .Photo = ParseDec(dr("PHOTO")),
+                                .DavaoP = ParseDec(dr("DAVAOP")),
+                                .Perfecom = ParseDec(dr("PERFECOM")),
+                                .G3 = ParseDec(dr("G3")),
+                                .Seven11 = ParseDec(dr("SEVEN11")),
+                                .ComiToFuji = ParseDec(dr("COMI_TO_FUJI")),
+                                .Household = ParseDec(dr("HOUSEHOLD")),
+                                .Leasing = ParseDec(dr("LEASING"))
+                            }
+                        End If
+                    End If
+                Next
+            End If
+        End Using
+
+        Return snap
+    End Function
+
+    Private Function SumByBranchCode(snap As SummarySnapshot, branchCodeTrim As String) As Decimal
+        Dim total As Decimal = 0D
+        For Each r As SummaryPayoutRow In snap.Rows
+            If Not r.EmpBranchIsNull AndAlso String.Equals(r.EmpBranchCodeTrim, branchCodeTrim, StringComparison.Ordinal) Then
+                total += r.NetPay
+            End If
+        Next
+        Return total
+    End Function
+
+    Private Function SumByHoCategory(snap As SummarySnapshot, hoCatTrim As String) As Decimal
+        Dim total As Decimal = 0D
+        For Each r As SummaryPayoutRow In snap.Rows
+            If Not r.HoCategoryIsNull AndAlso String.Equals(r.HoCategoryTrim, hoCatTrim, StringComparison.Ordinal) Then
+                total += r.NetPay
+            End If
+        Next
+        Return total
+    End Function
+
+    Friend Function LoadDataTable_GensanJR(paydate As String) As DataTable
+        Dim PAYROLL As DateTime = CDate(paydate)
+        Dim payrollUpper As String = PAYROLL.ToString("MMMM dd, yyyy").ToUpper()
+        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo
 
         Dim dt_PhotoGensanJR As New DataTable()
         With dt_PhotoGensanJR
@@ -20,84 +251,56 @@ Module Report_function
             .Columns.Add("TOTAL_AMOUNT")
         End With
 
-        'mysql = $"Select A.*, B.*, C.*, C.ADDRESS as ADDRESS_  From PAYROLL_PAYOUT A  
-        '                                INNER JOIN TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID    
-        '                                LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE
-        '                                WHERE (B.BRANCHCODE IN ('DIG','ISU','M1','POL', 'ROG','ROX','FINEPIX','COT','MID','KID','SNP','GMA','SML','ZAM','SMD')
-        '                                        AND  PAYDATE = '{paydate}' AND COMPANY = 'PHOTO') OR (HO_CATEGORY LIKE 'Photo%' AND  PAYDATE = '{paydate}')
-        '                                ORDER BY CASE WHEN UPPER(HO_CATEGORY) LIKE UPPER('%Admin%') THEN 0  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('GENSAN') THEN 1 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('POLOMOLOK') THEN 2 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('MARBEL') THEN 3 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('ISULAN') THEN 4 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('COTABATO') THEN 5 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('KIDAPAWAN') THEN 6 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('MIDSAYAP') THEN 7 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('DAVAO') THEN 8 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('SM SAN LAZARO') THEN 9 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('ZAMBOANGA') THEN 10  
-        '                                        END"
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim filtered = snap.Rows.Where(Function(r) _
+            (r.CompanyTrim = "PHOTO" AndAlso (r.PhotoCategoryTrim = "GENSAN PERFECT" OrElse r.PhotoCategoryTrim = "JR PHOTO")) _
+            OrElse (Not r.HoCategoryIsNull AndAlso r.HoCategory.StartsWith("Photo", StringComparison.Ordinal))
+        ).OrderBy(Function(r) If(r.AddressIsNull, 0, 1)).ThenBy(Function(r) r.AddressTrim, StringComparer.Ordinal).ThenBy(Function(r) r.PayoutOrder).ToList()
 
-        mysql = $"Select A.*, B.*, C.*, ADDRESS as ADDRESS_  From PAYROLL_PAYOUT A  
-                                        INNER JOIN TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID    
-                                        LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE
-                                        WHERE (COMPANY = 'PHOTO' AND PHOTO_CATEGORY IN ('GENSAN PERFECT','JR PHOTO') AND PAYDATE = '{paydate}') 
-                                            OR (HO_CATEGORY LIKE 'Photo%' AND  PAYDATE = '{paydate}')
-                                        ORDER BY ADDRESS ASC"
+        Dim emailCache As New Dictionary(Of String, Decimal)(StringComparer.Ordinal)
 
-        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            If ds.Tables(0).Rows.Count > 0 Then
+        For Each r As SummaryPayoutRow In filtered
+            Dim ADDRESS As String = r.AddressRaw
+            Dim HO_CATEGORY As String = r.HoCategory
+            Dim EMAIL As Decimal = 0D
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+            If HO_CATEGORY.Contains("Photo") Then
+                Dim HO_array As String() = HO_CATEGORY.TrimEnd().Split(New Char() {" "c})
+                ADDRESS = $"Admin {HO_array.Last()}"
+                Dim cKey As String = "HO|" & r.HoCategoryTrim
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    EMAIL = SumByHoCategory(snap, r.HoCategoryTrim)
+                    emailCache(cKey) = EMAIL
+                End If
+            Else
+                Dim addrKey As String = ADDRESS.Trim()
+                Dim cKey As String = "ADDR|" & addrKey & "|" & r.BrBranchCodeTrim
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    Dim branchSet As New HashSet(Of String)(
+                        snap.BranchRows.Where(Function(b) b.AddressTrim = addrKey AndAlso (b.CategoryTrim = "GENSAN PERFECT" OrElse b.CategoryTrim = "JR PHOTO")).Select(Function(b) b.BranchCode),
+                        StringComparer.Ordinal)
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim COMPANY As String = "PHOTO"
-                        Dim ADDRESS As String = IIf(IsDBNull(.Item("ADDRESS_")), "", .Item("ADDRESS_"))
-                        Dim CATEGORY As String = IIf(IsDBNull(.Item("CATEGORY")), "", .Item("CATEGORY"))
-                        Dim BRANCHCODE As String = IIf(IsDBNull(.Item("BRANCHCODE")), "", .Item("BRANCHCODE"))
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim EMAIL As Decimal
-
-                        Dim BRANCH_LIST As String = GetList_Branch(ADDRESS, "CATEGORY In ('GENSAN PERFECT', 'JR PHOTO')")
-
-                        If BRANCH_LIST <> Nothing Then
-                            EMAIL = GetSummary_Email(PAYROLL, $" B.BRANCHCODE In ({BRANCH_LIST}) AND COMPANY = '{COMPANY}'")
-                        Else
-                            EMAIL = GetSummary_Email(PAYROLL, $"B.BRANCHCODE = '{BRANCHCODE}'")
-                        End If
-
-                        Dim HO_array As String() = HO_CATEGORY.TrimEnd.Split(New Char() {" "c}) '=== ADMIN   
-                        ADDRESS = ADDRESS.ToLower()
-
-                        If HO_CATEGORY.Contains("Photo") Then
-                            ADDRESS = $"Admin {HO_array.Last}"
-                            EMAIL = GetSummary_Email(PAYROLL, $"HO_CATEGORY = '{HO_CATEGORY}'")
-                        End If
-
-                        COMPANY = "PHOTO(GENSAN PERFECT/JR PHOTO)"
-
-                        dt_PhotoGensanJR.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), COMPANY,
-                                                  info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-                Next
-                progressBarEnd()
+                    If branchSet.Count > 0 Then
+                        EMAIL = snap.Rows.Where(Function(x) Not x.EmpBranchIsNull AndAlso x.CompanyTrim = "PHOTO" AndAlso branchSet.Contains(x.EmpBranchCodeTrim)).Sum(Function(x) x.NetPay)
+                    Else
+                        EMAIL = SumByBranchCode(snap, r.BrBranchCodeTrim)
+                    End If
+                    emailCache(cKey) = EMAIL
+                End If
+                ADDRESS = ADDRESS.ToLower()
             End If
-        End Using
+
+            dt_PhotoGensanJR.Rows.Add(payrollUpper, "PHOTO(GENSAN PERFECT/JR PHOTO)",
+                                      info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
+        Next
 
         Return dt_PhotoGensanJR
     End Function
 
     Friend Function LoadDataTable_DavaoPerfect(paydate As String) As DataTable
-
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo ' === TITLE CASE ADDRESS
-        Dim total_email As Decimal = 0
-        Dim COMPANY As String = "PHOTO"
+        Dim PAYROLL As DateTime = CDate(paydate)
+        Dim payrollUpper As String = PAYROLL.ToString("MMMM dd, yyyy").ToUpper()
+        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo
 
         Dim dt_PhotoDavao As New DataTable()
         With dt_PhotoDavao
@@ -110,80 +313,43 @@ Module Report_function
             .Columns.Add("TOTAL_AMOUNT")
         End With
 
-        'mysql = $"Select A.*, B.*, C.*, C.ADDRESS as ADDRESS_ From PAYROLL_PAYOUT A  
-        '                                INNER JOIN TBL_EMPLOYEE C ON C.BIOMETRICID = BIOMETRIC_ID    
-        '                                LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BIOMETRICID    
-        '                                WHERE PAYDATE = '{paydate}'  AND COMPANY = 'PHOTO'
-        '                                    AND BRANCHCODE IN ('SMG','KCG','ACM','TAC')  
-        '                                ORDER BY CASE WHEN C.ADDRESS = 'GENSAN' THEN 0  
-        '                                        WHEN C.ADDRESS = 'MARBEL' THEN 1    
-        '                                        else 2 END"
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim filtered = snap.Rows.Where(Function(r) _
+            r.CompanyTrim = "PHOTO" AndAlso r.PhotoCategoryTrim = "DAVAO PERFECT"
+        ).OrderBy(Function(r) If(r.AddressIsNull, 0, 1)).ThenBy(Function(r) r.AddressTrim, StringComparer.Ordinal).ThenBy(Function(r) r.PayoutOrder).ToList()
 
-        mysql = $"SELECT 
-                    A.*, 
-                    B.*, 
-                    C.*, 
-                    B.ADDRESS AS ADDRESS_
-                FROM 
-                    PAYROLL_PAYOUT A
-                INNER JOIN 
-                    TBL_EMPLOYEE C ON C.BIOMETRICID = A.BIOMETRIC_ID 
-                LEFT JOIN 
-                    PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE 
-                WHERE 
-                    A.PAYDATE = '{paydate}' 
-                    AND C.COMPANY = 'PHOTO' 
-                    AND C.PHOTO_CATEGORY = 'DAVAO PERFECT'
-                ORDER BY 
-                    B.ADDRESS ASC;"
+        Dim emailCache As New Dictionary(Of String, Decimal)(StringComparer.Ordinal)
 
-        TestingScript_String(mysql)
-        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            If ds.Tables(0).Rows.Count > 0 Then
+        For Each r As SummaryPayoutRow In filtered
+            Dim ADDRESS As String = r.AddressRaw
+            Dim addrKey As String = ADDRESS.Trim()
+            Dim EMAIL As Decimal = 0D
+            Dim cKey As String = "DP|" & addrKey & "|" & r.BrBranchCodeTrim
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+            If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                Dim branchSet As New HashSet(Of String)(
+                    snap.BranchRows.Where(Function(b) b.AddressTrim = addrKey AndAlso b.CategoryTrim = "DAVAO PERFECT").Select(Function(b) b.BranchCode),
+                    StringComparer.Ordinal)
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim ADDRESS As String = IIf(IsDBNull(.Item("ADDRESS_")), "", .Item("ADDRESS_"))
-                        Dim CATEGORY As String = IIf(IsDBNull(.Item("CATEGORY")), "", .Item("CATEGORY"))
-                        Dim BRANCHCODE As String = IIf(IsDBNull(.Item("BRANCHCODE")), "", .Item("BRANCHCODE"))
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim EMAIL As Decimal
-
-                        Dim BRANCH_LIST As String = GetList_Branch(ADDRESS, "CATEGORY = 'DAVAO PERFECT'")
-
-                        If BRANCH_LIST <> Nothing Then
-                            EMAIL = GetSummary_Email(PAYROLL, $" B.BRANCHCODE In ({BRANCH_LIST}) AND COMPANY = '{COMPANY}'")
-                        Else
-                            EMAIL = GetSummary_Email(PAYROLL, $"B.BRANCHCODE = '{BRANCHCODE}'")
-                        End If
-
-                        Dim HO_array As String() = HO_CATEGORY.Split(New Char() {" "c}) '=== ADMIN    
-                        ADDRESS = ADDRESS.ToLower()
-
-                        COMPANY = $"PHOTO(DAVAO PERFECT)"
-
-                        dt_PhotoDavao.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), COMPANY,
-                                               info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-                Next
-                progressBarEnd()
+                If branchSet.Count > 0 Then
+                    EMAIL = snap.Rows.Where(Function(x) Not x.EmpBranchIsNull AndAlso x.CompanyTrim = "PHOTO" AndAlso branchSet.Contains(x.EmpBranchCodeTrim)).Sum(Function(x) x.NetPay)
+                Else
+                    EMAIL = SumByBranchCode(snap, r.BrBranchCodeTrim)
+                End If
+                emailCache(cKey) = EMAIL
             End If
-        End Using
+
+            dt_PhotoDavao.Rows.Add(payrollUpper, "PHOTO(DAVAO PERFECT)",
+                                   info.ToTitleCase(ADDRESS.ToLower()), EMAIL.ToString("n"), 0, 0, 0)
+        Next
 
         Return dt_PhotoDavao
     End Function
 
     Friend Function LoadDataTable_Dalton(paydate As String) As DataTable
-
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo ' === TITLE CASE ADDRESS
-        Dim total_email As Decimal = 0
+        Dim PAYROLL As DateTime = CDate(paydate)
+        Dim payrollUpper As String = PAYROLL.ToString("MMMM dd, yyyy").ToUpper()
+        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo
 
         Dim dt_Dalton As New DataTable()
         With dt_Dalton
@@ -196,119 +362,58 @@ Module Report_function
             .Columns.Add("TOTAL_AMOUNT")
         End With
 
-        'mysql = $"Select A.*, B.*, C.*, C.ADDRESS as ADDRESS_  From PAYROLL_PAYOUT A  
-        '                                INNER JOIN TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID    
-        '                                LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE    
-        '                                WHERE PAYDATE = '{paydate}' AND COMPANY  = 'DALTON'
-        '                                    OR  (HO_CATEGORY LIKE 'Dalton%' AND PAYDATE = '{paydate}' )
-        '                                ORDER BY CASE WHEN UPPER(HO_CATEGORY) LIKE UPPER('%Admin%') THEN 0 
-        '                                        WHEN UPPER(HO_CATEGORY) LIKE UPPER('%Retail%') THEN 1 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('GENSAN') THEN 2  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('POLOMOLOK') THEN 3 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('MARBEL') THEN 4 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('ISULAN') THEN 5 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('TACURONG') THEN 6 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('SURALLAH') THEN 7 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('BANGA') THEN 8 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('TBOLI') THEN 9 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('ESPERANZA') THEN 10 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('KALAMANSIG') THEN 11  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('LAMBAYONG') THEN 12  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('LEBAK') THEN 13  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('AWANG') THEN 14  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('DALICAN') THEN 15  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('COTABATO') THEN 16  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('KIDAPAWAN') THEN 17  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('KIDAPAWAN') THEN 18   
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('MIDSAYAP') THEN 19 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('KABACAN') THEN 20 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('PIKIT') THEN 21 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('MLANG') THEN 22 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('TULUNAN') THEN 23 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('PARANG') THEN 24 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('BULUAN') THEN 25 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('UPI') THEN 26 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('SHARIFF') THEN 27 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('DAVAO') THEN 28 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('SARANGANI') THEN 29 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('SURIGAO') THEN 30 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('BUTUAN') THEN 31  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('CAGAYAN') THEN 32  
-        '                                        ELSE 33 END"
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim filtered = snap.Rows.Where(Function(r) _
+            r.CompanyTrim = "DALTON" OrElse (Not r.HoCategoryIsNull AndAlso r.HoCategory.StartsWith("Dalton", StringComparison.Ordinal))
+        ).OrderBy(Function(r) If(r.AddressIsNull, 0, 1)).ThenBy(Function(r) r.AddressTrim, StringComparer.Ordinal).ThenBy(Function(r) r.PayoutOrder).ToList()
 
-        mysql = $"Select 
-	                A.*, 
-                    B.*, 
-                    C.*, 
-                    ADDRESS as ADDRESS_  
-                From 
-	                PAYROLL_PAYOUT A  
-                INNER JOIN 
-	                TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID    
-                LEFT JOIN 
-	                PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE    
-                WHERE 
-	                PAYDATE = '{paydate}' 
-                    AND COMPANY  = 'DALTON'
-                    OR  (HO_CATEGORY LIKE 'Dalton%' AND PAYDATE = '{paydate}' )
-                ORDER BY ADDRESS"
+        Dim emailCache As New Dictionary(Of String, Decimal)(StringComparer.Ordinal)
 
-        TestingScript_String(mysql)
-        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            If ds.Tables(0).Rows.Count > 0 Then
+        For Each r As SummaryPayoutRow In filtered
+            Dim ADDRESS As String = r.AddressRaw
+            Dim HO_CATEGORY As String = r.HoCategory
+            Dim EMAIL As Decimal = 0D
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+            If HO_CATEGORY.Contains("Dalton") Then
+                Dim HO_array As String() = HO_CATEGORY.TrimEnd().Split(New Char() {" "c})
+                ADDRESS = $"Admin {HO_array.Last()}"
+                Dim cKey As String = "HO|" & r.HoCategoryTrim
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    EMAIL = SumByHoCategory(snap, r.HoCategoryTrim)
+                    emailCache(cKey) = EMAIL
+                End If
+            Else
+                Dim addrKey As String = ADDRESS.Trim()
+                Dim cKey As String = "ADDR|" & addrKey & "|" & r.BrBranchCodeTrim
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    Dim branchSet As New HashSet(Of String)(
+                        snap.BranchRows.Where(Function(b) b.AddressTrim = addrKey AndAlso b.CompanyTrim = "DALTON").Select(Function(b) b.BranchCode),
+                        StringComparer.Ordinal)
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim COMPANY As String = "DALTON"
-                        Dim ADDRESS As String = IIf(IsDBNull(.Item("ADDRESS_")), "", .Item("ADDRESS_"))
-                        Dim CATEGORY As String = IIf(IsDBNull(.Item("CATEGORY")), "", .Item("CATEGORY"))
-                        Dim BRANCHCODE As String = IIf(IsDBNull(.Item("BRANCHCODE")), "", .Item("BRANCHCODE"))
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim EMAIL As Decimal
-
-                        Dim BRANCH_LIST As String = GetList_Branch(ADDRESS, $"COMPANY = '{COMPANY}'")
-
-                        If BRANCH_LIST <> Nothing Then
-                            EMAIL = GetSummary_Email(PAYROLL, $"B.BRANCHCODE In ({BRANCH_LIST}) AND COMPANY = '{COMPANY}' AND C.ADDRESS = '{ADDRESS}'")
-                        Else
-                            EMAIL = GetSummary_Email(PAYROLL, $"B.BRANCHCODE = '{BRANCHCODE}'")
-                        End If
-
-                        Dim HO_array As String() = HO_CATEGORY.Split(New Char() {" "c}) '=== ADMIN   
-                        ADDRESS = ADDRESS.ToLower()
-
-                        If HO_CATEGORY.Contains("Dalton") Then
-                            ADDRESS = $"Admin {HO_array.Last}"
-                            EMAIL = GetSummary_Email(PAYROLL, $"HO_CATEGORY = '{HO_CATEGORY}'")
-                        End If
-
-                        COMPANY = "DALTON"
-
-                        dt_Dalton.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), COMPANY,
-                                               info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-                Next
-                progressBarEnd()
+                    If branchSet.Count > 0 Then
+                        EMAIL = snap.Rows.Where(Function(x) Not x.EmpBranchIsNull AndAlso Not x.AddressIsNull AndAlso x.CompanyTrim = "DALTON" AndAlso x.AddressTrim = addrKey AndAlso branchSet.Contains(x.EmpBranchCodeTrim)).Sum(Function(x) x.NetPay)
+                    Else
+                        EMAIL = SumByBranchCode(snap, r.BrBranchCodeTrim)
+                    End If
+                    emailCache(cKey) = EMAIL
+                End If
+                ADDRESS = ADDRESS.ToLower()
             End If
-        End Using
+
+            dt_Dalton.Rows.Add(payrollUpper, "DALTON",
+                               info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
+        Next
 
         Return dt_Dalton
     End Function
 
     Friend Function LoadDataTable_Perfecom(paydate As String) As DataTable
+        Dim PAYROLL As DateTime = CDate(paydate)
+        Dim payrollUpper As String = PAYROLL.ToString("MMMM dd, yyyy").ToUpper()
+        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo
 
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo ' === TITLE CASE ADDRESS
-        Dim total_email As Decimal = 0
-
-        Dim dt_Dalton As New DataTable()
-        With dt_Dalton
+        Dim dt_Perfecom As New DataTable()
+        With dt_Perfecom
             .Columns.Add("PAYDATE")
             .Columns.Add("COMPANY")
             .Columns.Add("ADDRESS")
@@ -318,77 +423,58 @@ Module Report_function
             .Columns.Add("TOTAL_AMOUNT")
         End With
 
-        'mysql = $"Select  A.*, B.*, C.*, C.ADDRESS as ADDRESS_ From PAYROLL_PAYOUT A  
-        '                                INNER JOIN TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID    
-        '                                LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE    
-        '                                WHERE PAYDATE = '{paydate}' AND COMPANY  = 'PERFECOM'
-        '                                    OR (HO_CATEGORY LIKE 'Perfecom%' AND  PAYDATE = '{paydate}')
-        '                                ORDER BY CASE WHEN UPPER(HO_CATEGORY) LIKE UPPER('%Admin%') THEN 0  
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('GENSAN') THEN 1   
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('MARBEL') THEN 2 
-        '                                        WHEN UPPER(C.ADDRESS) LIKE UPPER('ZAMBOANGA') THEN 3 END"
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim filtered = snap.Rows.Where(Function(r) _
+            r.CompanyTrim = "PERFECOM" OrElse (Not r.HoCategoryIsNull AndAlso r.HoCategory.StartsWith("Perfecom", StringComparison.Ordinal))
+        ).OrderBy(Function(r) If(r.AddressIsNull, 0, 1)).ThenBy(Function(r) r.AddressTrim, StringComparer.Ordinal).ThenBy(Function(r) r.PayoutOrder).ToList()
 
-        mysql = $"Select  A.*, B.*, C.*, ADDRESS as ADDRESS_ From PAYROLL_PAYOUT A  
-                                        INNER JOIN TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID    
-                                        LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE    
-                                        WHERE PAYDATE = '{paydate}' AND COMPANY  = 'PERFECOM'
-                                            OR (HO_CATEGORY LIKE 'Perfecom%' AND  PAYDATE = '{paydate}')
-                                        ORDER BY ADDRESS"
+        Dim emailCache As New Dictionary(Of String, Decimal)(StringComparer.Ordinal)
 
-        TestingScript_String(mysql)
-        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            If ds.Tables(0).Rows.Count > 0 Then
+        For Each r As SummaryPayoutRow In filtered
+            Dim ADDRESS As String = r.AddressRaw
+            Dim HO_CATEGORY As String = r.HoCategory
+            Dim EMAIL As Decimal = 0D
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+            If HO_CATEGORY.Contains("Perfecom") Then
+                Dim HO_array As String() = HO_CATEGORY.TrimEnd().Split(New Char() {" "c})
+                ADDRESS = $"Admin {HO_array.Last()}"
+                Dim cKey As String = "HO|" & r.HoCategoryTrim
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    EMAIL = SumByHoCategory(snap, r.HoCategoryTrim)
+                    emailCache(cKey) = EMAIL
+                End If
+            Else
+                Dim addrKey As String = ADDRESS.Trim()
+                Dim cKey As String = "ADDR|" & addrKey & "|" & r.BrBranchCodeTrim
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    Dim branchSet As New HashSet(Of String)(
+                        snap.BranchRows.Where(Function(b) b.AddressTrim = addrKey AndAlso b.CompanyTrim = "PERFECOM").Select(Function(b) b.BranchCode),
+                        StringComparer.Ordinal)
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim COMPANY As String = "PERFECOM"
-                        Dim ADDRESS As String = IIf(IsDBNull(.Item("ADDRESS_")), "", .Item("ADDRESS_"))
-                        Dim CATEGORY As String = IIf(IsDBNull(.Item("CATEGORY")), "", .Item("CATEGORY"))
-                        Dim BRANCHCODE As String = IIf(IsDBNull(.Item("BRANCHCODE")), "", .Item("BRANCHCODE"))
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim EMAIL As Decimal
-
-                        Dim BRANCH_LIST As String = GetList_Branch(ADDRESS, $"COMPANY = '{COMPANY}'")
-
-                        If BRANCH_LIST <> Nothing Then
-                            EMAIL = GetSummary_Email(PAYROLL, $"B.BRANCHCODE In ({BRANCH_LIST}) AND COMPANY = '{COMPANY}' AND C.ADDRESS = '{ADDRESS}'")
-                        Else
-                            EMAIL = GetSummary_Email(PAYROLL, $"B.BRANCHCODE = '{BRANCHCODE}'")
-                        End If
-
-                        Dim HO_array As String() = HO_CATEGORY.Split(New Char() {" "c}) '=== ADMIN   
-                        ADDRESS = ADDRESS.ToLower()
-
-                        If HO_CATEGORY.Contains("Perfecom") Then
-                            ADDRESS = $"Admin {HO_array.Last}"
-                            EMAIL = GetSummary_Email(PAYROLL, $"HO_CATEGORY = '{HO_CATEGORY}'")
-                        End If
-
-                        dt_Dalton.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), COMPANY,
-                                               info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-                Next
-                progressBarEnd()
+                    If branchSet.Count > 0 Then
+                        EMAIL = snap.Rows.Where(Function(x) Not x.EmpBranchIsNull AndAlso Not x.AddressIsNull AndAlso x.CompanyTrim = "PERFECOM" AndAlso x.AddressTrim = addrKey AndAlso branchSet.Contains(x.EmpBranchCodeTrim)).Sum(Function(x) x.NetPay)
+                    Else
+                        EMAIL = SumByBranchCode(snap, r.BrBranchCodeTrim)
+                    End If
+                    emailCache(cKey) = EMAIL
+                End If
+                ADDRESS = ADDRESS.ToLower()
             End If
-        End Using
 
-        Return dt_Dalton
+            dt_Perfecom.Rows.Add(payrollUpper, "PERFECOM",
+                                 info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
+        Next
+
+        Return dt_Perfecom
     End Function
 
     Friend Function LoadDataTable_PG_UY(paydate As String) As DataTable
+        Dim PAYROLL As DateTime = CDate(paydate)
+        Dim payrollUpper As String = PAYROLL.ToString("MMMM dd, yyyy").ToUpper()
+        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo
 
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo ' === TITLE CASE ADDRESS
-        Dim total_email As Decimal = 0
-
-        Dim dt_Dalton As New DataTable()
-        With dt_Dalton
+        Dim dt_PGUY As New DataTable()
+        With dt_PGUY
             .Columns.Add("PAYDATE")
             .Columns.Add("COMPANY")
             .Columns.Add("ADDRESS")
@@ -398,81 +484,56 @@ Module Report_function
             .Columns.Add("TOTAL_AMOUNT")
         End With
 
-        'mysql = $"Select A.*, B.*, C.*, C.ADDRESS as ADDRESS_ From PAYROLL_PAYOUT A  
-        '                                INNER JOIN TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID     
-        '                                LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE      
-        '                                WHERE PAYDATE = '{paydate}' AND COMPANY  = 'P&G UY'
-        '                                    OR (HO_CATEGORY LIKE 'GHS/P&G UY%' AND PAYDATE = '{paydate}')
-        '                                ORDER BY CASE WHEN UPPER(HO_CATEGORY) LIKE UPPER('%Admin%') THEN 0  
-        '                                        WHEN BRANCH_CODE = '3G' THEN 1    
-        '                                        WHEN BRANCH_CODE = 'COMI' THEN 3 
-        '                                        WHEN BRANCH_CODE = 'KTV' THEN 4 
-        '                                        WHEN BRANCH_CODE = 'PBA' THEN 5 
-        '                                        WHEN BRANCH_CODE = 'WAVE' THEN 6 
-        '                                        else 2 END"
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim filtered = snap.Rows.Where(Function(r) _
+            r.CompanyTrim = "P&G UY" OrElse (Not r.HoCategoryIsNull AndAlso r.HoCategory.StartsWith("GHS/P&G UY", StringComparison.Ordinal))
+        ).OrderBy(Function(r) If(r.EmpBranchIsNull, 0, 1)).ThenBy(Function(r) r.EmpBranchCodeTrim, StringComparer.Ordinal).ThenBy(Function(r) r.PayoutOrder).ToList()
 
-        mysql = $"Select A.*, B.*, C.*, ADDRESS as ADDRESS_ From PAYROLL_PAYOUT A  
-                                        INNER JOIN TBL_EMPLOYEE C ON BIOMETRICID = BIOMETRIC_ID     
-                                        LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = C.BRANCHCODE      
-                                        WHERE PAYDATE = '{paydate}' AND COMPANY  = 'P&G UY'
-                                            OR (HO_CATEGORY LIKE 'GHS/P&G UY%' AND PAYDATE = '{paydate}')
-                                        ORDER BY C.BRANCHCODE"
+        Dim sevenElevenSum As Decimal = snap.Rows.Where(Function(x) Not x.EmpBranchIsNull AndAlso (x.EmpBranchCodeTrim = "711-ROX" OrElse x.EmpBranchCodeTrim = "711-POL")).Sum(Function(x) x.NetPay)
+        Dim emailCache As New Dictionary(Of String, Decimal)(StringComparer.Ordinal)
 
-        TestingScript_String(mysql)
-        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            If ds.Tables(0).Rows.Count > 0 Then
+        For Each r As SummaryPayoutRow In filtered
+            Dim BRANCHCODE As String = r.BrBranchCodeTrim
+            Dim HO_CATEGORY As String = r.HoCategory
+            Dim ADDRESS As String = HO_CATEGORY.ToLower()
+            Dim EMAIL As Decimal = 0D
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+            If HO_CATEGORY.Contains("GHS") Then
+                ADDRESS = HO_CATEGORY
+                Dim cKey As String = "HO|" & r.HoCategoryTrim
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    EMAIL = SumByHoCategory(snap, r.HoCategoryTrim)
+                    emailCache(cKey) = EMAIL
+                End If
+            Else
+                Dim cKey As String = "BR|" & BRANCHCODE
+                If Not emailCache.TryGetValue(cKey, EMAIL) Then
+                    EMAIL = SumByBranchCode(snap, BRANCHCODE)
+                    emailCache(cKey) = EMAIL
+                End If
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim COMPANY As String = "P&G UY"
-                        Dim ADDRESS As String = IIf(IsDBNull(.Item("ADDRESS_")), "", .Item("ADDRESS_"))
-                        Dim BRANCHCODE As String = IIf(IsDBNull(.Item("BRANCHCODE")), "", .Item("BRANCHCODE"))
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim EMAIL As Decimal = GetSummary_Email(PAYROLL, $"B.BRANCHCODE = '{BRANCHCODE}'")
-                        Dim HO_array As String() = HO_CATEGORY.Split(New Char() {" "c}) '=== ADMIN   
-                        ADDRESS = HO_CATEGORY.ToLower()
-
-                        If HO_CATEGORY.Contains("GHS") Then
-                            ADDRESS = HO_CATEGORY
-                            EMAIL = GetSummary_Email(PAYROLL, $"HO_CATEGORY = '{HO_CATEGORY}'")
-                        End If
-
-                        If Not HO_CATEGORY.Contains("PGC") And Not HO_CATEGORY.Contains("GHS") Then
-                            ADDRESS = IIf(IsDBNull(.Item("BRANCHNAME")), "", .Item("BRANCHNAME"))
-
-                            If BRANCHCODE = "711-ROX" Or BRANCHCODE = "711-POL" Then
-                                EMAIL = GetSummary_Email(PAYROLL, $"(B.BRANCHCODE = '711-ROX' Or B.BRANCHCODE = '711-POL') ")
-                                ADDRESS = "7 Eleven"
-                            End If
-
-                        End If
-
-                        COMPANY = "P & G UY SONS/GHS"
-
-                        dt_Dalton.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), COMPANY,
-                                               info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-                Next
-                progressBarEnd()
+                If Not HO_CATEGORY.Contains("PGC") AndAlso Not HO_CATEGORY.Contains("GHS") Then
+                    ADDRESS = r.BranchName
+                    If BRANCHCODE = "711-ROX" OrElse BRANCHCODE = "711-POL" Then
+                        EMAIL = sevenElevenSum
+                        ADDRESS = "7 Eleven"
+                    End If
+                End If
             End If
-        End Using
 
-        Return dt_Dalton
+            dt_PGUY.Rows.Add(payrollUpper, "P & G UY SONS/GHS",
+                             info.ToTitleCase(ADDRESS), EMAIL.ToString("n"), 0, 0, 0)
+        Next
+
+        Return dt_PGUY
     End Function
 
     Friend Function LoadDataTable_Household(paydate As String) As DataTable
+        Dim PAYROLL As DateTime = CDate(paydate)
+        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo
 
-        Dim PAYROLL As DateTime = paydate
-        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo ' === TITLE CASE ADDRESS
-        Dim total_email As Decimal = 0
-
-        Dim dt_Dalton As New DataTable()
-        With dt_Dalton
+        Dim dt_Household As New DataTable()
+        With dt_Household
             .Columns.Add("PAYDATE")
             .Columns.Add("COMPANY")
             .Columns.Add("ADDRESS")
@@ -482,44 +543,23 @@ Module Report_function
             .Columns.Add("TOTAL_AMOUNT")
         End With
 
-        Dim TOTALS As Decimal = 0
-        Dim NET_PAY As Decimal = 0
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim empRows = snap.Rows.Where(Function(r) r.BioId = "2788").ToList()
+        If empRows.Count > 0 Then
+            Dim TOTALS As Decimal = empRows.Last().NetPay * 0.5D
+            dt_Household.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), "HOUSEHOLD",
+                                  info.ToTitleCase("PGC/GENSAN"), TOTALS.ToString("n"), 0, 0, 0)
+        End If
 
-        Dim mysqll As String = $"Select * From TBL_EMPLOYEE A  
-                                        INNER JOIN PAYROLL_PAYOUT C ON A.BIOMETRICID = C.BIOMETRIC_ID
-                                        where BIOMETRICID = '2788' AND PAYDATE = '{paydate}'"
-
-        Using ds As DataSet = LoadSQL(mysqll, "TBL_EMPLOYEE")
-            If ds.Tables(0).Rows.Count > 0 Then
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-
-                        '============================= NAME AND ATTENDANCE ============================  
-                        NET_PAY = .Item("NET_PAY")
-                        TOTALS = NET_PAY * 0.5
-                    End With
-                Next
-
-                Dim COMPANY As String = "HOUSEHOLD"
-                Dim ADDRESS As String = "PGC/GENSAN"
-
-                dt_Dalton.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), COMPANY,
-                                                       info.ToTitleCase(ADDRESS), TOTALS.ToString("n"), 0, 0, 0)
-
-            End If
-        End Using
-
-        Return dt_Dalton
+        Return dt_Household
     End Function
 
     Friend Function LoadDataTable_Realty(paydate As String) As DataTable
+        Dim PAYROLL As DateTime = CDate(paydate)
+        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo
 
-        Dim PAYROLL As DateTime = paydate
-        Dim info As TextInfo = CultureInfo.InvariantCulture.TextInfo ' === TITLE CASE ADDRESS
-        Dim total_email As Decimal = 0
-
-        Dim dt_Dalton As New DataTable()
-        With dt_Dalton
+        Dim dt_Realty As New DataTable()
+        With dt_Realty
             .Columns.Add("PAYDATE")
             .Columns.Add("COMPANY")
             .Columns.Add("ADDRESS")
@@ -529,279 +569,185 @@ Module Report_function
             .Columns.Add("TOTAL_AMOUNT")
         End With
 
-        Dim TOTALS As Decimal = 0
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim TOTALS As Decimal = 0D
+        Dim matchedCount As Integer = 0
 
-        Dim mysqll As String = $"Select A.*, B.*, C.*, 
-                                        LASTNAME || ', ' || FIRSTNAME || 
-                                        CASE
-                                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                            ELSE ''
-                                        END || 
-                                        CASE 
-                                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                            ELSE ''
-                                        END AS FULLNAME
-                                        From TBL_EMPLOYEE A 
-                                        INNER JOIN PAYROLL_PERCENTAGEE B ON B.CATEGORY = A.COMMON_CATEGORY
-                                        INNER JOIN PAYROLL_PAYOUT C ON A.BIOMETRICID = C.BIOMETRIC_ID
-                                        WHERE PAYDATE = '{paydate}' AND HO_CATEGORY = 'PGC Head Office' OR (HO_CATEGORY IN ('Construction', 'Leasing Admin Office') AND PAYDATE = '{paydate}')
-                                        ORDER BY FULLNAME ASC"
-
-        Using ds As DataSet = LoadSQL(mysqll, "TBL_EMPLOYEE")
-            If ds.Tables(0).Rows.Count > 0 Then
-
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim namee As String = .Item("FULLNAME")
-                        Dim CATEGORY As String = .Item("CATEGORY")
-                        Dim NET_PAY As Decimal = .Item("NET_PAY")
-                        Dim LEASING As String = .Item("LEASING")
-
-                        If .ITEM("BIOMETRICID") = "2788" Then ' MADERA  
-                            LEASING = (50 * LEASING) / 100
-                        End If
-
-                        TOTALS += NET_PAY * LEASING
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-                Next
-                progressBarEnd()
-
-                Dim COMPANY As String = "P&G REALTY"
-                Dim ADDRESS As String = "PGC/GENSAN"
-
-                dt_Dalton.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), COMPANY,
-                                                       info.ToTitleCase(ADDRESS), TOTALS.ToString("n"), 0, 0, 0)
-
+        For Each r As SummaryPayoutRow In snap.Rows
+            If Not r.HoCategoryIsNull AndAlso (r.HoCategoryTrim = "PGC Head Office" OrElse r.HoCategoryTrim = "Construction" OrElse r.HoCategoryTrim = "Leasing Admin Office") Then
+                Dim pct As PercentageRow = Nothing
+                If Not r.CommonCategoryIsNull AndAlso snap.Percentages.TryGetValue(r.CommonCategoryTrim, pct) Then
+                    matchedCount += 1
+                    Dim leasingVal As Decimal = pct.Leasing
+                    If r.BioId = "2788" Then
+                        leasingVal = (50D * leasingVal) / 100D
+                    End If
+                    TOTALS += r.NetPay * leasingVal
+                End If
             End If
-        End Using
+        Next
 
-        Return dt_Dalton
+        If matchedCount > 0 Then
+            dt_Realty.Rows.Add(PAYROLL.ToString("MMMM dd, yyyy").ToUpper(), "P&G REALTY",
+                               info.ToTitleCase("PGC/GENSAN"), TOTALS.ToString("n"), 0, 0, 0)
+        End If
+
+        Return dt_Realty
+    End Function
+
+    Public Function Get_PGC(column As String, paydate As String) As Double
+        Dim snap As SummarySnapshot = GetSnapshot(paydate)
+        Dim TOTALS As Decimal = 0D
+        Dim G3_tot As Decimal = 0D
+        Dim Seven11_tot As Decimal = 0D
+        Dim COMI_TO_FUJI_tot As Decimal = 0D
+        Dim isComi As Boolean = column.Trim().Equals("COMI_TO_FUJI", StringComparison.OrdinalIgnoreCase)
+
+        For Each r As SummaryPayoutRow In snap.Rows
+            If Not r.HoCategoryIsNull AndAlso (r.HoCategoryTrim = "PGC Head Office" OrElse r.HoCategoryTrim = "Construction" OrElse r.HoCategoryTrim = "Leasing Admin Office") Then
+                Dim pct As PercentageRow = Nothing
+                If Not r.CommonCategoryIsNull AndAlso snap.Percentages.TryGetValue(r.CommonCategoryTrim, pct) Then
+                    Dim val As Decimal = pct.GetByColumn(column)
+                    If r.BioId = "2788" Then
+                        val = (50D * val) / 100D
+                    End If
+
+                    If isComi Then
+                        If r.BioId = "2788" Then
+                            G3_tot += r.NetPay * ((50D * pct.G3) / 100D)
+                            Seven11_tot += r.NetPay * ((50D * pct.Seven11) / 100D)
+                            COMI_TO_FUJI_tot += r.NetPay * ((50D * pct.ComiToFuji) / 100D)
+                        Else
+                            G3_tot += r.NetPay * pct.G3
+                            Seven11_tot += r.NetPay * pct.Seven11
+                            COMI_TO_FUJI_tot += r.NetPay * pct.ComiToFuji
+                        End If
+                    End If
+
+                    TOTALS += r.NetPay * val
+                End If
+            End If
+        Next
+
+        If isComi Then
+            TOTALS = G3_tot + Seven11_tot + COMI_TO_FUJI_tot
+        End If
+
+        Return CDbl(TOTALS)
     End Function
 
     Public Function GetOVERALL_COUNT(COLUMN As String, PAYDATE As String)
-        Dim VALUEE As Integer
-        Dim mysql As String = $"Select COUNT({COLUMN}) AS TOTS FROM  PAYROLL_PAYOUT WHERE PAYDATE = '{PAYDATE}'"
-        Dim ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-        If ds.Tables(0).Rows.Count > 0 Then
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each DR In ds.Tables(0).Rows
-                With DR
-                    VALUEE = IIf(IsDBNull(.Item("TOTS")), 0, .Item("TOTS"))
-                    frmMainForm.AppProgressBar.Value += 1
-                End With
-            Next
-            progressBarEnd()
-        End If
-
+        Dim VALUEE As Integer = 0
+        Dim payDateIso As String = CDate(PAYDATE).ToString("yyyy-MM-dd")
+        Dim mysql As String = $"SELECT COUNT({COLUMN}) AS TOTS FROM PAYROLL_PAYOUT WHERE PAYDATE = '{payDateIso}'"
+        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim v = ds.Tables(0).Rows(0)("TOTS")
+                VALUEE = If(IsDBNull(v), 0, CInt(v))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function GetOVERALL_SUM(COLUMN As String, PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select SUM({COLUMN}) AS TOTS FROM  PAYROLL_PAYOUT WHERE PAYDATE = '{PAYDATE}'"
-        Dim ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-        If ds.Tables(0).Rows.Count > 0 Then
-
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each DR In ds.Tables(0).Rows
-                With DR
-                    VALUEE = IIf(IsDBNull(.Item("TOTS")), 0, .Item("TOTS"))
-
-                    frmMainForm.AppProgressBar.Value += 1
-                End With
-            Next
-            progressBarEnd()
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim payDateIso As String = CDate(PAYDATE).ToString("yyyy-MM-dd")
+        Dim mysql As String = $"SELECT COALESCE(SUM({COLUMN}), 0) AS TOTS FROM PAYROLL_PAYOUT WHERE PAYDATE = '{payDateIso}'"
+        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim v = ds.Tables(0).Rows(0)("TOTS")
+                VALUEE = If(IsDBNull(v), 0D, CDec(v))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function Get13MONTH_TOTAL(PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select SUM(AMOUNT) AS TOTS FROM  RECORDED_ALLOW_DEDUC WHERE PAYDATE = '{PAYDATE}' AND CATEGORY = '13th Month Pay'"
-        Dim ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim DR As DataRow = ds.Tables(0).Rows(0)
-            With DR
-                VALUEE = IIf(IsDBNull(.Item("TOTS")), 0, .Item("TOTS"))
-            End With
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim payDateIso As String = CDate(PAYDATE).ToString("yyyy-MM-dd")
+        Dim mysql As String = $"SELECT COALESCE(SUM(AMOUNT), 0) AS TOTS FROM RECORDED_ALLOW_DEDUC WHERE PAYDATE = '{payDateIso}' AND CATEGORY = '13th Month Pay'"
+        Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim v = ds.Tables(0).Rows(0)("TOTS")
+                VALUEE = If(IsDBNull(v), 0D, CDec(v))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function Get_PI_ECOLA_SIL_TOTAL(PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select SUM(AMOUNT) AS TOTS FROM  RECORDED_ALLOW_DEDUC WHERE PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY <> '13th Month Pay'"
-        Dim ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim DR As DataRow = ds.Tables(0).Rows(0)
-            With DR
-                VALUEE = IIf(IsDBNull(.Item("TOTS")), 0, .Item("TOTS"))
-            End With
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim payDateIso As String = CDate(PAYDATE).ToString("yyyy-MM-dd")
+        Dim mysql As String = $"SELECT COALESCE(SUM(AMOUNT), 0) AS TOTS FROM RECORDED_ALLOW_DEDUC WHERE PAYDATE = '{payDateIso}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY <> '13th Month Pay'"
+        Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim v = ds.Tables(0).Rows(0)("TOTS")
+                VALUEE = If(IsDBNull(v), 0D, CDec(v))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function Get_PI_ECOLA_SIL(BIO_NO As Integer, PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select SUM(AMOUNT) AS TOTS FROM  RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND  PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY <> '13th Month Pay'"
-        Dim ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim DR As DataRow = ds.Tables(0).Rows(0)
-            With DR
-                VALUEE = IIf(IsDBNull(.Item("TOTS")), 0, .Item("TOTS"))
-            End With
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim mysql As String = $"SELECT COALESCE(SUM(AMOUNT), 0) AS TOTS FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY <> '13th Month Pay'"
+        Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                VALUEE = CDec(ds.Tables(0).Rows(0)("TOTS"))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function Get_TOTAL_SIL(BIO_NO As Integer, PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select SUM(AMOUNT) AS TOTS FROM  RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND  PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY = 'SIL'"
-        Dim ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim DR As DataRow = ds.Tables(0).Rows(0)
-            With DR
-                VALUEE = IIf(IsDBNull(.Item("TOTS")), 0, .Item("TOTS"))
-            End With
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim mysql As String = $"SELECT COALESCE(SUM(AMOUNT), 0) AS TOTS FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY = 'SIL'"
+        Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                VALUEE = CDec(ds.Tables(0).Rows(0)("TOTS"))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function Get_PERF_IN(BIO_NO As Integer, PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select AMOUNT FROM  RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND  PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY = 'PERFORMANCE INCENTIVES'"
-        Dim ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim DR As DataRow = ds.Tables(0).Rows(0)
-            With DR
-                VALUEE = IIf(IsDBNull(.Item("AMOUNT")), 0, .Item("AMOUNT"))
-            End With
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim mysql As String = $"SELECT AMOUNT FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY = 'PERFORMANCE INCENTIVES'"
+        Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim v = ds.Tables(0).Rows(0)("AMOUNT")
+                VALUEE = If(IsDBNull(v), 0D, CDec(v))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function Get_SALES_IN(BIO_NO As Integer, PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select AMOUNT FROM  RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND  PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY = 'Sales Incentive'"
-        Dim ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim DR As DataRow = ds.Tables(0).Rows(0)
-            With DR
-                VALUEE = IIf(IsDBNull(.Item("AMOUNT")), 0, .Item("AMOUNT"))
-            End With
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim mysql As String = $"SELECT AMOUNT FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY = 'Sales Incentive'"
+        Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim v = ds.Tables(0).Rows(0)("AMOUNT")
+                VALUEE = If(IsDBNull(v), 0D, CDec(v))
+            End If
+        End Using
         Return VALUEE
     End Function
 
     Public Function Get_OTHER_ADDTL(BIO_NO As Integer, PAYDATE As String)
-        Dim VALUEE As Decimal
-        Dim mysql As String = $"Select SUM(AMOUNT) AS TOTS FROM  RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND  PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY NOT IN ('13th Month Pay','Sales Incentive','PERFORMANCE INCENTIVES','SIL')"
-        Dim ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim DR As DataRow = ds.Tables(0).Rows(0)
-            With DR
-                VALUEE = IIf(IsDBNull(.Item("TOTS")), 0, .Item("TOTS"))
-            End With
-        End If
-
+        Dim VALUEE As Decimal = 0D
+        Dim mysql As String = $"SELECT COALESCE(SUM(AMOUNT), 0) AS TOTS FROM RECORDED_ALLOW_DEDUC WHERE BIO_NO = {BIO_NO} AND PAYDATE = '{PAYDATE}' AND TRANSAC_NAME = 'ALLOWANCE' AND CATEGORY NOT IN ('13th Month Pay','Sales Incentive','PERFORMANCE INCENTIVES','SIL')"
+        Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                VALUEE = CDec(ds.Tables(0).Rows(0)("TOTS"))
+            End If
+        End Using
         Return VALUEE
     End Function
 
-    Public Function Get_PGC(column As String, paydate As String) As Double
-
-        If column = "DAVAOP" Then
-            Console.WriteLine(column)
-        End If
-
-        Dim TOTALS As Decimal = 0
-        Dim G3_tot As Decimal = 0
-        Dim Seven11_tot As Decimal = 0
-        Dim COMI_TO_FUJI_tot As Decimal = 0
-
-        Dim mysqll As String = $"Select A.*, B.*, C.*, 
-                                        LASTNAME || ', ' || FIRSTNAME || 
-                                        CASE
-                                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                            ELSE ''
-                                        END || 
-                                        CASE 
-                                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                            ELSE ''
-                                        END AS FULLNAME
-                                        From TBL_EMPLOYEE A 
-                                        INNER JOIN PAYROLL_PERCENTAGEE B ON B.CATEGORY = A.COMMON_CATEGORY
-                                        INNER JOIN PAYROLL_PAYOUT C ON A.BIOMETRICID = C.BIOMETRIC_ID
-                                        WHERE  PAYDATE = '{paydate}' AND HO_CATEGORY = 'PGC Head Office' 
-                                        OR (HO_CATEGORY IN ('Construction', 'Leasing Admin Office') AND  PAYDATE = '{paydate}')
-                                        ORDER BY FULLNAME ASC"
-
-        Using ds As DataSet = LoadSQL(mysqll, "TBL_EMPLOYEE")
-            If ds.Tables(0).Rows.Count > 0 Then
-
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim namee As String = .Item("FULLNAME")
-                        Dim CATEGORY As String = .Item("CATEGORY")
-                        Dim NET_PAY As Decimal = .Item("NET_PAY")
-                        Dim G3 As String = .Item("G3")
-                        Dim Seven11 As String = .Item("Seven11")
-                        Dim COMI_TO_FUJI As String = .Item("COMI_TO_FUJI")
-                        Dim VALUEE As String = .Item(column)
-
-                        If .ITEM("BIOMETRICID") = "2788" Then ' MADERA 
-                            VALUEE = (50 * VALUEE) / 100
-                        End If
-
-                        If column = "COMI_TO_FUJI" Then ' P&G UY SONS
-
-                            If .ITEM("BIOMETRICID") = "2788" Then ' MADERA  
-                                G3_tot += NET_PAY * ((50 * G3) / 100)
-                                Seven11_tot += NET_PAY * ((50 * Seven11) / 100)
-                                COMI_TO_FUJI_tot += NET_PAY * ((50 * COMI_TO_FUJI) / 100)
-                            Else
-                                G3_tot += NET_PAY * G3
-                                Seven11_tot += NET_PAY * Seven11
-                                COMI_TO_FUJI_tot += NET_PAY * COMI_TO_FUJI
-                            End If
-
-                        End If
-
-                        TOTALS += NET_PAY * VALUEE
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-                Next
-                progressBarEnd()
-            End If
-        End Using
-
-        If column = "COMI_TO_FUJI" Then
-            TOTALS = G3_tot + Seven11_tot + COMI_TO_FUJI_tot
-        End If
-
-        Return TOTALS
-    End Function
-
     Friend Function Load_Remittance_SSS(paydate As String, str As String) As DataTable
-
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
         Dim linee As String = Nothing
+        Dim payDateIso As String = CDate(paydate).ToString("yyyy-MM-dd")
 
         Dim dt_Remittance As New DataTable()
         With dt_Remittance
@@ -814,85 +760,66 @@ Module Report_function
         End With
 
         Try
-            mysql = $"Select BIOMETRIC_ID, SSSNO, SSS_COMP, SSS_ER, SSS_EC, B.BRANCHCODE, COMPANY, HO_CATEGORY, PHOTO_CATEGORY, BRANCHNAME, C.*, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME 
-                    From PAYROLL_PAYOUT A 
+            Dim mysql As String = $"SELECT A.BIOMETRIC_ID, B.SSSNO, A.SSS_COMP, A.SSS_ER, A.SSS_EC, B.BRANCHCODE, B.COMPANY, B.HO_CATEGORY, B.PHOTO_CATEGORY, C.BRANCHNAME,
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME 
+                    FROM PAYROLL_PAYOUT A 
                     INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID 
                     LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE 
-                    WHERE PAYDATE = '{paydate}' {str} and SSS_COMP <> 0 ORDER BY FULLNAME"
+                    WHERE A.PAYDATE = '{payDateIso}' {str} AND A.SSS_COMP <> 0
+                    ORDER BY FULLNAME"
 
             TestingScript_String(mysql)
             Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-                If ds.Tables(0).Rows.Count > 0 Then
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim FULLNAME As String = If(IsDBNull(dr("FULLNAME")), "", dr("FULLNAME").ToString())
+                        Dim sssCompVal As Decimal = If(IsDBNull(dr("SSS_COMP")), 0D, CDec(dr("SSS_COMP")))
+                        Dim sssErVal As Decimal = If(IsDBNull(dr("SSS_ER")), 0D, CDec(dr("SSS_ER")))
+                        Dim sssEcVal As Decimal = If(IsDBNull(dr("SSS_EC")), 0D, CDec(dr("SSS_EC")))
 
-                    progressBarStart(ds.Tables(0).Rows.Count)
-                    For Each dr In ds.Tables(0).Rows
-                        With dr
-
-                            '============================= NAME AND ATTENDANCE ============================  
-                            Dim FULLNAME As String = IIf(IsDBNull(.Item("FULLNAME")), "", .Item("FULLNAME"))
-                            Dim monthly_Basic As Decimal = GetMonthly_Basic(.item("BIOMETRIC_ID"), paydate)     'TO BE DELETED IF SSS ALL DETAILS IS SAVED ON PAYOUT (PARA MADALI ANG PAGFETCH)
-
+                        ' Tumawag lang sa fallback computation kung lumang record na walang naka-save na SSS_ER / SSS_EC
+                        If sssCompVal = 0D OrElse sssErVal = 0D OrElse sssEcVal = 0D Then
+                            Dim monthly_Basic As Decimal = GetMonthly_Basic(dr("BIOMETRIC_ID").ToString(), paydate)
                             Get_SSS(monthly_Basic)
-                            Dim NOO As String = IIf(IsDBNull(.Item("SSSNO")), "", .Item("SSSNO"))
-                            Dim EE As String = IIf(.Item("SSS_COMP") = 0, SSSEE, .Item("SSS_COMP"))
-                            Dim ER As String = IIf(.Item("SSS_ER") = 0, SSSER, .Item("SSS_ER"))
-                            Dim EC As String = IIf(.Item("SSS_EC") = 0, SSSEC, .Item("SSS_EC"))
+                        End If
 
-                            '===================================== BRANCHES ===============================
-                            linee = $"COMPANY -{FULLNAME}"
-                            Dim COMPANY As String = IIf(IsDBNull(.Item("COMPANY")), "", .Item("COMPANY"))
-                            linee = $"HO_CATEGORY -{FULLNAME}"
-                            Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                            linee = $"COMPANY_CATEGORY -{FULLNAME}"
-                            Dim COMPANY_CATEGORY As String = IIf(IsDBNull(.Item("PHOTO_CATEGORY")), "", .Item("PHOTO_CATEGORY"))
+                        Dim NOO As String = If(IsDBNull(dr("SSSNO")), "", dr("SSSNO").ToString())
+                        Dim EE As String = If(sssCompVal = 0D, SSSEE.ToString(), dr("SSS_COMP").ToString())
+                        Dim ER As String = If(sssErVal = 0D, SSSER.ToString(), dr("SSS_ER").ToString())
+                        Dim EC As String = If(sssEcVal = 0D, SSSEC.ToString(), dr("SSS_EC").ToString())
 
-                            linee = $"BRANCH_CODE -{FULLNAME}"
-                            Dim BRANCH_CODE As String
+                        linee = $"COMPANY -{FULLNAME}"
+                        Dim COMPANY As String = If(IsDBNull(dr("COMPANY")), "", dr("COMPANY").ToString())
+                        Dim HO_CATEGORY As String = If(IsDBNull(dr("HO_CATEGORY")), "", dr("HO_CATEGORY").ToString())
+                        Dim BRANCH_CODE As String
 
-                            If IsDBNull(.Item("BRANCHCODE")) Then
-                                BRANCH_CODE = .Item("HO_CATEGORY")
-                            ElseIf .Item("BRANCHCODE") = "" Then
-                                BRANCH_CODE = .Item("HO_CATEGORY")
+                        If IsDBNull(dr("BRANCHCODE")) OrElse dr("BRANCHCODE").ToString() = "" Then
+                            BRANCH_CODE = HO_CATEGORY
+                        Else
+                            If COMPANY = "DALTON" Then COMPANY = "Dalton"
+                            If COMPANY = "PHOTO" Then COMPANY = "Photo"
+                            If COMPANY = "PERFECOM" Then COMPANY = "Perfecom"
+                            If COMPANY = "P&G UY" Then COMPANY = "P&G Uy"
+
+                            If str = Nothing Then
+                                BRANCH_CODE = COMPANY
                             Else
-                                If COMPANY = "DALTON" Then COMPANY = "Dalton"
-                                If COMPANY = "PHOTO" Then COMPANY = "Photo"
-                                If COMPANY = "PERFECOM" Then COMPANY = "Perfecom"
-                                If COMPANY = "P&G UY" Then COMPANY = "P&G Uy"
-
-                                If str = Nothing Then
-                                    BRANCH_CODE = COMPANY
-                                Else
-                                    BRANCH_CODE = $"{COMPANY} - { .Item("BRANCHNAME")}"
-                                End If
-
+                                BRANCH_CODE = $"{COMPANY} - {dr("BRANCHNAME")}"
                             End If
+                        End If
 
-                            If HO_CATEGORY = "GHS/P&G UY Admin Office" Or HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
-                                BRANCH_CODE = HO_CATEGORY
+                        If HO_CATEGORY = "GHS/P&G UY Admin Office" OrElse HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
+                            BRANCH_CODE = HO_CATEGORY
+                        ElseIf HO_CATEGORY.Contains("Dalton") Then
+                            BRANCH_CODE = HO_CATEGORY
+                        ElseIf HO_CATEGORY.Contains("Photo") OrElse HO_CATEGORY.Contains("PGC") Then
+                            BRANCH_CODE = HO_CATEGORY
+                        End If
 
-                            ElseIf HO_CATEGORY.Contains("Dalton") Then
-                                BRANCH_CODE = HO_CATEGORY
-
-                            ElseIf HO_CATEGORY.Contains("Photo") Or HO_CATEGORY.Contains("PGC") Then
-                                BRANCH_CODE = HO_CATEGORY
-                            End If
-
-                            dt_Remittance.Rows.Add(FULLNAME, NOO, EE, ER, EC, BRANCH_CODE)
-
-                            frmMainForm.AppProgressBar.Value += 1
-                        End With
-
+                        dt_Remittance.Rows.Add(FULLNAME, NOO, EE, ER, EC, BRANCH_CODE)
                     Next
-                    progressBarEnd()
                 End If
             End Using
         Catch ex As Exception
@@ -903,10 +830,7 @@ Module Report_function
     End Function
 
     Friend Function Load_Loan_Report(paydate As String, str As String, category As String) As DataTable
-
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-
+        Dim payDateIso As String = CDate(paydate).ToString("yyyy-MM-dd")
         Dim dt_Loans As New DataTable()
         With dt_Loans
             .Columns.Add("NAME")
@@ -914,89 +838,51 @@ Module Report_function
             .Columns.Add("BRANCH")
         End With
 
-        If category = "SSS" Then
-            mysql = $"Select A.*, B.*, C.*, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME
-                        From RECORDED_ALLOW_DEDUC A INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO 
-                        LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE       
-                        WHERE PAYDATE = '{paydate}' AND TRANSAC_NAME = 'DEDUCTION' AND UPPER(A.CATEGORY) LIKE UPPER('%SSS%') {str} ORDER BY FULLNAME"
-        Else
-            mysql = $"Select A.*, B.*, C.*, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME
-                        From RECORDED_ALLOW_DEDUC A INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO  
-                        LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE        
-                        WHERE PAYDATE = '{paydate}' AND TRANSAC_NAME = 'DEDUCTION' AND (UPPER(A.CATEGORY) LIKE UPPER('%PAG IBIG%') oR UPPER(A.CATEGORY) LIKE UPPER('%PAG-IBIG%')) {str} ORDER BY FULLNAME"
-        End If
+        Dim catFilter As String = If(category = "SSS",
+            "UPPER(A.CATEGORY) LIKE '%SSS%'",
+            "(UPPER(A.CATEGORY) LIKE '%PAG IBIG%' OR UPPER(A.CATEGORY) LIKE '%PAG-IBIG%')")
+
+        Dim mysql As String = $"SELECT A.AMOUNT, B.BRANCHCODE, B.COMPANY, B.HO_CATEGORY, B.PHOTO_CATEGORY, C.BRANCHNAME,
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                FROM RECORDED_ALLOW_DEDUC A
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO
+                LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE
+                WHERE A.PAYDATE = '{payDateIso}' AND A.TRANSAC_NAME = 'DEDUCTION' AND {catFilter} {str}
+                ORDER BY FULLNAME"
 
         Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
-            If ds.Tables(0).Rows.Count > 0 Then
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    Dim FULLNAME As String = If(IsDBNull(dr("FULLNAME")), "", dr("FULLNAME").ToString())
+                    Dim AMOUNT As String = FormatNumber(dr("AMOUNT"))
+                    Dim COMPANY As String = If(IsDBNull(dr("COMPANY")), "", dr("COMPANY").ToString())
+                    Dim HO_CATEGORY As String = If(IsDBNull(dr("HO_CATEGORY")), "", dr("HO_CATEGORY").ToString())
+                    Dim PHOTO_CATEGORY As String = If(IsDBNull(dr("PHOTO_CATEGORY")), "", dr("PHOTO_CATEGORY").ToString())
+                    Dim rawBranch As String = If(IsDBNull(dr("BRANCHCODE")), "", dr("BRANCHCODE").ToString())
+                    Dim bName As String = If(IsDBNull(dr("BRANCHNAME")), "", dr("BRANCHNAME").ToString())
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+                    Dim BRANCH_CODE As String = If(rawBranch = "", HO_CATEGORY, bName)
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim FULLNAME As String = IIf(IsDBNull(.Item("FULLNAME")), "", .Item("FULLNAME"))
-                        Dim AMOUNT As String = FormatNumber(.Item("AMOUNT"))
+                    If COMPANY = "DALTON" Then
+                        BRANCH_CODE = If(rawBranch = "", HO_CATEGORY, TitleCase(COMPANY) & "-" & bName)
+                    End If
 
-                        '===================================== BRANCHES ===============================
-                        Dim BRANCH_CODE As String
+                    If HO_CATEGORY = "GHS/P&G UY Admin Office" OrElse HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
+                        BRANCH_CODE = HO_CATEGORY
+                    ElseIf HO_CATEGORY.Contains("Dalton") Then
+                        BRANCH_CODE = HO_CATEGORY
+                    ElseIf HO_CATEGORY.Contains("Photo") OrElse HO_CATEGORY.Contains("PGC") Then
+                        BRANCH_CODE = HO_CATEGORY
+                    End If
 
-                        If IsDBNull(.Item("BRANCHCODE")) Then
-                            BRANCH_CODE = .Item("HO_CATEGORY")
-                        ElseIf .Item("BRANCHCODE") = "" Then
-                            BRANCH_CODE = .Item("HO_CATEGORY")
-                        Else
-                            BRANCH_CODE = .Item("BRANCHNAME")
-                        End If
+                    If PHOTO_CATEGORY <> "" Then
+                        BRANCH_CODE = PHOTO_CATEGORY
+                    End If
 
-                        Dim COMPANY As String = IIf(IsDBNull(.Item("COMPANY")), "", .Item("COMPANY"))
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim PHOTO_CATEGORY As String = IIf(IsDBNull(.Item("PHOTO_CATEGORY")), "", .Item("PHOTO_CATEGORY"))
-
-                        If COMPANY = "DALTON" Then
-                            BRANCH_CODE = IIf(.Item("BRANCHCODE") = "" Or IsDBNull(.Item("BRANCHCODE")), .Item("HO_CATEGORY"), TitleCase(.Item("COMPANY")) & "-" & .Item("BRANCHNAME"))
-                        End If
-
-                        If HO_CATEGORY = "GHS/P&G UY Admin Office" Or HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
-                            BRANCH_CODE = HO_CATEGORY
-
-                        ElseIf HO_CATEGORY.Contains("Dalton") Then
-                            BRANCH_CODE = HO_CATEGORY
-
-                        ElseIf HO_CATEGORY.Contains("Photo") Or HO_CATEGORY.Contains("PGC") Then
-                            BRANCH_CODE = HO_CATEGORY
-                        End If
-
-                        If PHOTO_CATEGORY <> "" Then
-                            BRANCH_CODE = PHOTO_CATEGORY
-                        End If
-
-                        dt_Loans.Rows.Add(FULLNAME, AMOUNT, BRANCH_CODE)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-
+                    dt_Loans.Rows.Add(FULLNAME, AMOUNT, BRANCH_CODE)
                 Next
-                progressBarEnd()
-            Else
-
             End If
         End Using
 
@@ -1004,10 +890,7 @@ Module Report_function
     End Function
 
     Friend Function Load_Remittance_Pagibig(paydate As String, str As String) As DataTable
-
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-
+        Dim payDateIso As String = CDate(paydate).ToString("yyyy-MM-dd")
         Dim dt_Remittance As New DataTable()
         With dt_Remittance
             .Columns.Add("NAME")
@@ -1018,76 +901,47 @@ Module Report_function
             .Columns.Add("BRANCH")
         End With
 
-        mysql = $"Select A.*, B.*, B.BRANCHCODE AS BRANCH_CODE, C.*,
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME
-                    From PAYROLL_PAYOUT A 
-                    INNER JOIN TBL_EMPLOYEE B ON BIOMETRICID = BIOMETRIC_ID   
-                    LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE     
-                    WHERE PAYDATE = '{paydate}' {str} and PAGIBIG_COMP <> 0 ORDER BY FULLNAME"
+        Dim mysql As String = $"SELECT A.PAGIBIG_COMP, B.PAGIBIG, B.BRANCHCODE, B.COMPANY, B.HO_CATEGORY, C.BRANCHNAME,
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                FROM PAYROLL_PAYOUT A 
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID   
+                LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE     
+                WHERE A.PAYDATE = '{payDateIso}' {str} AND A.PAGIBIG_COMP <> 0
+                ORDER BY FULLNAME"
 
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            If ds.Tables(0).Rows.Count > 0 Then
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    Dim FULLNAME As String = If(IsDBNull(dr("FULLNAME")), "", dr("FULLNAME").ToString())
+                    Dim NOO As String = If(IsDBNull(dr("PAGIBIG")), "", dr("PAGIBIG").ToString())
+                    Dim EE As String = dr("PAGIBIG_COMP").ToString()
+                    Dim COMPANY As String = If(IsDBNull(dr("COMPANY")), "", dr("COMPANY").ToString())
+                    Dim HO_CATEGORY As String = If(IsDBNull(dr("HO_CATEGORY")), "", dr("HO_CATEGORY").ToString())
+                    Dim BRANCH_CODE As String
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+                    If IsDBNull(dr("BRANCHCODE")) OrElse dr("BRANCHCODE").ToString() = "" Then
+                        BRANCH_CODE = HO_CATEGORY
+                    Else
+                        If COMPANY = "DALTON" Then COMPANY = "Dalton"
+                        If COMPANY = "PHOTO" Then COMPANY = "Photo"
+                        If COMPANY = "PERFECOM" Then COMPANY = "Perfecom"
+                        If COMPANY = "P&G UY" Then COMPANY = "P&G Uy"
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim FULLNAME As String = IIf(IsDBNull(.Item("FULLNAME")), "", .Item("FULLNAME"))
-                        Dim NOO As String = IIf(IsDBNull(.Item("PAGIBIG")), "", .Item("PAGIBIG"))
-                        Dim EE As String = .Item("PAGIBIG_COMP")
-                        Dim BRANCH As String = ""
+                        BRANCH_CODE = If(str = Nothing, COMPANY, $"{COMPANY} - {dr("BRANCHNAME")}")
+                    End If
 
-                        '===================================== BRANCHES ===============================
-                        Dim BRANCH_CODE As String
-                        Dim COMPANY As String = IIf(IsDBNull(.Item("COMPANY")), "", .Item("COMPANY"))
+                    If HO_CATEGORY = "GHS/P&G UY Admin Office" OrElse HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
+                        BRANCH_CODE = HO_CATEGORY
+                    ElseIf HO_CATEGORY.Contains("Dalton") Then
+                        BRANCH_CODE = HO_CATEGORY
+                    ElseIf HO_CATEGORY.Contains("Photo") OrElse HO_CATEGORY.Contains("PGC") Then
+                        BRANCH_CODE = HO_CATEGORY
+                    End If
 
-                        If IsDBNull(.Item("BRANCHCODE")) Then
-                            BRANCH_CODE = .Item("HO_CATEGORY")
-                        ElseIf .Item("BRANCHCODE") = "" Then
-                            BRANCH_CODE = .Item("HO_CATEGORY")
-                        Else
-                            If COMPANY = "DALTON" Then COMPANY = "Dalton"
-                            If COMPANY = "PHOTO" Then COMPANY = "Photo"
-                            If COMPANY = "PERFECOM" Then COMPANY = "Perfecom"
-                            If COMPANY = "P&G UY" Then COMPANY = "P&G Uy"
-
-                            If str = Nothing Then
-                                BRANCH_CODE = COMPANY
-                            Else
-                                BRANCH_CODE = $"{COMPANY} - { .Item("BRANCHNAME")}"
-                            End If
-
-                        End If
-
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim COMPANY_CATEGORY As String = IIf(IsDBNull(.Item("PHOTO_CATEGORY")), "", .Item("PHOTO_CATEGORY"))
-
-                        If HO_CATEGORY = "GHS/P&G UY Admin Office" Or HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
-                            BRANCH_CODE = HO_CATEGORY
-
-                        ElseIf HO_CATEGORY.Contains("Dalton") Then
-                            BRANCH_CODE = HO_CATEGORY
-
-                        ElseIf HO_CATEGORY.Contains("Photo") Or HO_CATEGORY.Contains("PGC") Then
-                            BRANCH_CODE = HO_CATEGORY
-                        End If
-
-                        dt_Remittance.Rows.Add(FULLNAME, NOO, EE, EE, Nothing, BRANCH_CODE)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-
+                    dt_Remittance.Rows.Add(FULLNAME, NOO, EE, EE, Nothing, BRANCH_CODE)
                 Next
-                progressBarEnd()
             End If
         End Using
 
@@ -1095,10 +949,7 @@ Module Report_function
     End Function
 
     Friend Function Load_Remittance_PhilHealth(paydate As String, str As String) As DataTable
-
-        Dim mysql As String
-        Dim PAYROLL As DateTime = paydate
-
+        Dim payDateIso As String = CDate(paydate).ToString("yyyy-MM-dd")
         Dim dt_Remittance As New DataTable()
         With dt_Remittance
             .Columns.Add("NAME")
@@ -1109,74 +960,47 @@ Module Report_function
             .Columns.Add("BRANCH")
         End With
 
-        mysql = $"Select A.*, B.*, C.*,  B.BRANCHCODE AS BRANCH_CODE, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME
-                    From PAYROLL_PAYOUT A INNER JOIN TBL_EMPLOYEE B ON BIOMETRICID = BIOMETRIC_ID   
-                    LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE     
-                    WHERE PAYDATE = '{paydate}' {str} and PHILHEALTH_COMP <> 0 ORDER BY FULLNAME"
+        Dim mysql As String = $"SELECT A.PHILHEALTH_COMP, B.PHILHEALTHNO, B.BRANCHCODE, B.COMPANY, B.HO_CATEGORY, C.BRANCHNAME,
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                FROM PAYROLL_PAYOUT A
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID   
+                LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE     
+                WHERE A.PAYDATE = '{payDateIso}' {str} AND A.PHILHEALTH_COMP <> 0
+                ORDER BY FULLNAME"
 
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            If ds.Tables(0).Rows.Count > 0 Then
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    Dim FULLNAME As String = If(IsDBNull(dr("FULLNAME")), "", dr("FULLNAME").ToString())
+                    Dim NOO As String = If(IsDBNull(dr("PHILHEALTHNO")), "", dr("PHILHEALTHNO").ToString())
+                    Dim EE As String = dr("PHILHEALTH_COMP").ToString()
+                    Dim COMPANY As String = If(IsDBNull(dr("COMPANY")), "", dr("COMPANY").ToString())
+                    Dim HO_CATEGORY As String = If(IsDBNull(dr("HO_CATEGORY")), "", dr("HO_CATEGORY").ToString())
+                    Dim BRANCH_CODE As String
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+                    If IsDBNull(dr("BRANCHCODE")) OrElse dr("BRANCHCODE").ToString() = "" Then
+                        BRANCH_CODE = HO_CATEGORY
+                    Else
+                        If COMPANY = "DALTON" Then COMPANY = "Dalton"
+                        If COMPANY = "PHOTO" Then COMPANY = "Photo"
+                        If COMPANY = "PERFECOM" Then COMPANY = "Perfecom"
+                        If COMPANY = "P&G UY" Then COMPANY = "P&G Uy"
 
-                        '============================= NAME AND ATTENDANCE ============================  
-                        Dim FULLNAME As String = IIf(IsDBNull(.Item("FULLNAME")), "", .Item("FULLNAME"))
-                        Dim NOO As String = IIf(IsDBNull(.Item("PHILHEALTHNO")), "", .Item("PHILHEALTHNO"))
-                        Dim EE As String = .Item("PHILHEALTH_COMP")
-                        Dim BRANCH As String = ""
+                        BRANCH_CODE = If(str = Nothing, COMPANY, $"{COMPANY} - {dr("BRANCHNAME")}")
+                    End If
 
-                        '===================================== BRANCHES ===============================
-                        Dim BRANCH_CODE As String
-                        Dim COMPANY As String = IIf(IsDBNull(.Item("COMPANY")), "", .Item("COMPANY"))
+                    If HO_CATEGORY = "GHS/P&G UY Admin Office" OrElse HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
+                        BRANCH_CODE = HO_CATEGORY
+                    ElseIf HO_CATEGORY.Contains("Dalton") Then
+                        BRANCH_CODE = HO_CATEGORY
+                    ElseIf HO_CATEGORY.Contains("Photo") OrElse HO_CATEGORY.Contains("PGC") Then
+                        BRANCH_CODE = HO_CATEGORY
+                    End If
 
-                        If IsDBNull(.Item("BRANCHCODE")) Then
-                            BRANCH_CODE = .Item("HO_CATEGORY")
-                        ElseIf .Item("BRANCHCODE") = "" Then
-                            BRANCH_CODE = .Item("HO_CATEGORY")
-                        Else
-                            If COMPANY = "DALTON" Then COMPANY = "Dalton"
-                            If COMPANY = "PHOTO" Then COMPANY = "Photo"
-                            If COMPANY = "PERFECOM" Then COMPANY = "Perfecom"
-                            If COMPANY = "P&G UY" Then COMPANY = "P&G Uy"
-
-                            If str = Nothing Then
-                                BRANCH_CODE = COMPANY
-                            Else
-                                BRANCH_CODE = $"{COMPANY} - { .Item("BRANCHNAME")}"
-                            End If
-                        End If
-
-                        Dim HO_CATEGORY As String = IIf(IsDBNull(.Item("HO_CATEGORY")), "", .Item("HO_CATEGORY"))
-                        Dim COMPANY_CATEGORY As String = IIf(IsDBNull(.Item("PHOTO_CATEGORY")), "", .Item("PHOTO_CATEGORY"))
-
-                        If HO_CATEGORY = "GHS/P&G UY Admin Office" Or HO_CATEGORY = "GHS/P&G UY Admin Operation" Then
-                            BRANCH_CODE = HO_CATEGORY
-
-                        ElseIf HO_CATEGORY.Contains("Dalton") Then
-                            BRANCH_CODE = HO_CATEGORY
-
-                        ElseIf HO_CATEGORY.Contains("Photo") Or HO_CATEGORY.Contains("PGC") Then
-                            BRANCH_CODE = HO_CATEGORY
-                        End If
-
-                        dt_Remittance.Rows.Add(FULLNAME, NOO, EE, EE, Nothing, BRANCH_CODE)
-
-                        frmMainForm.AppProgressBar.Value += 1
-                    End With
-
+                    dt_Remittance.Rows.Add(FULLNAME, NOO, EE, EE, Nothing, BRANCH_CODE)
                 Next
-                progressBarEnd()
             End If
         End Using
 
@@ -1184,69 +1008,54 @@ Module Report_function
     End Function
 
     Public Function GetList_Branch(address As String, str As String) As String
-
         Dim branch_group As New List(Of String)()
-        Dim mysql As String = $"Select A.BRANCHCODE AS BRANCH_CODE from PAYROLL_CITY_BRANCH A
-                                inner join TBL_EMPLOYEE B ON A.BRANCHCODE = B.BRANCHCODE 
-                                where A.ADDRESS = '{address}' and {str}"
+        Dim mysql As String = $"SELECT DISTINCT A.BRANCHCODE AS BRANCH_CODE FROM PAYROLL_CITY_BRANCH A
+                                INNER JOIN TBL_EMPLOYEE B ON A.BRANCHCODE = B.BRANCHCODE 
+                                WHERE A.ADDRESS = '{address}' AND {str}"
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_CITY_BRANCH")
-            If ds.Tables(0).Rows.Count > 0 Then
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-                        branch_group.Add($"'{ .item("BRANCH_CODE")}'")
-                    End With
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    branch_group.Add($"'{dr("BRANCH_CODE")}'")
                 Next
             End If
         End Using
 
-        branch_group = branch_group.Distinct().ToList
-
-        Dim list_String As String = String.Join(",", branch_group)
-
-        Return list_String
+        Return String.Join(",", branch_group.Distinct())
     End Function
 
     Friend Function GET_STRING(TABLE As String, column As String, STR As String)
         Dim VALUEE As String = ""
         Dim MYSQL = $"SELECT {column} FROM {TABLE} WHERE {STR}"
         Using ds As DataSet = LoadSQL(MYSQL, TABLE)
-            If ds.Tables(0).Rows.Count > 0 Then
-                Dim dr As DataRow = ds.Tables(0).Rows(0)
-                With dr
-                    VALUEE = .Item(column)
-                End With
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                Dim v = ds.Tables(0).Rows(0)(column)
+                VALUEE = If(IsDBNull(v), "", v.ToString())
             End If
         End Using
-
         Return VALUEE
     End Function
 
     Friend Sub Laod_13Month(bioNo As String, report As Microsoft.Reporting.WinForms.ReportViewer, Optional range As DateTime = Nothing)
-
         Dim noRemantic As Boolean = True
-        Dim datee As DateTime = IIf(range = Nothing, Date.Now, range)
-        Dim December_April As DateTime = New DateTime(datee.AddYears(-1).Year, 12, 1)
-        Dim May_Nov As DateTime = New DateTime(datee.Year, 5, 1)
+        Dim datee As DateTime = If(range = Nothing, Date.Today, range.Date)
 
-        Dim starting_date, ending_date As String
-        Dim startt As New DateTime(datee.Year, 5, 16)
-        Dim endd As New DateTime(datee.Year, 12, 15)
-        If (datee >= startt AndAlso datee <= endd) Then
-            starting_date = May_Nov.ToString("d")
+        Dim startDate As DateTime
+        Dim endDate As DateTime
 
-            Dim days As Integer = System.DateTime.DaysInMonth(May_Nov.Year, May_Nov.Month)
-            ending_date = May_Nov.AddMonths(6).AddDays(days).AddDays(-1).ToString("d")
+        If datee >= New DateTime(datee.Year, 5, 16) AndAlso datee <= New DateTime(datee.Year, 12, 31) Then
+            startDate = New DateTime(datee.Year, 5, 1)
+            endDate = New DateTime(datee.Year, 11, 30)
         Else
-            starting_date = December_April.ToString("d")
-
-            Dim days As Integer = System.DateTime.DaysInMonth(December_April.Year, December_April.Month)
-            ending_date = December_April.AddMonths(4).AddDays(days).AddDays(-1).ToString("d")
+            startDate = New DateTime(datee.Year - 1, 12, 1)
+            endDate = New DateTime(datee.Year, 4, 30)
         End If
+
+        Dim starting_date As String = startDate.ToString("yyyy-MM-dd")
+        Dim ending_date As String = endDate.ToString("yyyy-MM-dd")
 
         report.LocalReport.DataSources.Clear()
 
         Try
-
             Dim dt As New DataTable()
             With dt
                 .Columns.Add("EMP_NAME")
@@ -1257,56 +1066,74 @@ Module Report_function
                 .Columns.Add("REGULAR_PAY")
             End With
 
-            Dim mysql As String = $"Select BIOMETRIC_ID, PAYDATE, 
-                                LASTNAME || ', ' || FIRSTNAME || 
-                                CASE
-                                    WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                    ELSE ''
-                                END || 
-                                CASE 
-                                    WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                    ELSE ''
-                                END AS FULLNAME
-                                from TBL_EMPLOYEE inner join PAYROLL_PAYOUT on BIOMETRIC_ID = BIOMETRICID where BIOMETRICID='{bioNo}' and PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'"
+            Dim attDays As New Dictionary(Of DateTime, Decimal)()
+            Using dsAtt As DataSet = LoadSQL($"SELECT PAYDATE, COALESCE(PRESENT_DAYS, 0) AS PRESENT_DAYS FROM PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{bioNo}' AND PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'", "PAYROLL_ATTENDANCE")
+                If dsAtt IsNot Nothing AndAlso dsAtt.Tables.Count > 0 Then
+                    For Each r As DataRow In dsAtt.Tables(0).Rows
+                        Dim pd As DateTime = CDate(r("PAYDATE")).Date
+                        If Not attDays.ContainsKey(pd) Then attDays(pd) = CDec(r("PRESENT_DAYS"))
+                    Next
+                End If
+            End Using
+
+            Dim allowByDate As New Dictionary(Of DateTime, Decimal)()
+            Dim sqlAllow As String = $"SELECT PAYDATE,
+                    COALESCE(SUM(CASE WHEN CATEGORY = 'ECOLA' THEN AMOUNT ELSE 0 END), 0) +
+                    COALESCE(SUM(CASE WHEN CATEGORY LIKE '%SIL' THEN AMOUNT ELSE 0 END), 0) +
+                    COALESCE(SUM(CASE WHEN CATEGORY = 'PERFORMANCE INCENTIVES' THEN AMOUNT ELSE 0 END), 0) AS ALLOW_SUM
+                FROM RECORDED_ALLOW_DEDUC
+                WHERE BIO_NO = '{bioNo}' AND PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'
+                  AND (CATEGORY IN ('ECOLA', 'PERFORMANCE INCENTIVES') OR CATEGORY LIKE '%SIL')
+                GROUP BY PAYDATE"
+            Using dsAllow As DataSet = LoadSQL(sqlAllow, "RECORDED_ALLOW_DEDUC")
+                If dsAllow IsNot Nothing AndAlso dsAllow.Tables.Count > 0 Then
+                    For Each r As DataRow In dsAllow.Tables(0).Rows
+                        allowByDate(CDate(r("PAYDATE")).Date) = CDec(r("ALLOW_SUM"))
+                    Next
+                End If
+            End Using
+
+            Dim fromRematic As Decimal = 0D
+            If datee = New DateTime(2024, 5, 15) Then
+                fromRematic = GetData_Decimal("AMOUNT", $"PAYROLL_13MONTH WHERE BIO_NO = '{bioNo}' AND PAYDATE = '2024-05-15'")
+            End If
+
+            Dim mysql As String = $"SELECT B.PAYDATE, COALESCE(B.TOTAL_BASIC, 0) AS TOTAL_BASIC, COALESCE(B.TOTAL_LATE_UT, 0) AS TOTAL_LATE_UT,
+                                A.LASTNAME || ', ' || A.FIRSTNAME || 
+                                CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                                CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME
+                                FROM TBL_EMPLOYEE A
+                                INNER JOIN PAYROLL_PAYOUT B ON B.BIOMETRIC_ID = A.BIOMETRICID
+                                WHERE A.BIOMETRICID = '{bioNo}' AND B.PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'
+                                ORDER BY B.PAYDATE ASC"
+
             Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-                progressBarStart(ds.Tables(0).Rows.Count)
-                For Each dr In ds.Tables(0).Rows
-                    With dr
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim FULLNAME As String = dr("FULLNAME").ToString()
+                        Dim pd As DateTime = CDate(dr("PAYDATE")).Date
+                        Dim NO_OF_DAYS As Decimal = 0D : attDays.TryGetValue(pd, NO_OF_DAYS)
+                        Dim allowSum As Decimal = 0D : allowByDate.TryGetValue(pd, allowSum)
+                        Dim tOTAL_BASIC As Decimal = CDec(dr("TOTAL_BASIC"))
+                        Dim tOTAL_LATE_UT As Decimal = CDec(dr("TOTAL_LATE_UT"))
 
-                        Dim OTHER_INCOME As Decimal = 0
-                        Dim FULLNAME As String = .item("FULLNAME")
-                        Dim PAYDATE As String = .item("PAYDATE")
-                        Dim NO_OF_DAYS As Decimal = GetData_Decimal("PRESENT_DAYS", $"PAYROLL_ATTENDANCE where BIOMETRICID = '{bioNo}' and PAYDATE = '{PAYDATE}'")
-                        Dim tOTAL_BASIC As Decimal = GetData_Decimal("TOTAL_BASIC", $"PAYROLL_PAYOUT where BIOMETRIC_ID = '{bioNo}' and PAYDATE  = '{PAYDATE}'")
-
-                        Dim tOTAL_ECOLA As Decimal = GetData_Decimal("AMOUNT", $"RECORDED_ALLOW_DEDUC where BIO_NO = '{bioNo}' and CATEGORY = 'ECOLA' and PAYDATE = '{PAYDATE}'")
-                        Dim tOTAL_SIL As Decimal = GetData_Decimal("AMOUNT", $"RECORDED_ALLOW_DEDUC where BIO_NO = '{bioNo}' and CATEGORY like '%SIL' and PAYDATE = '{PAYDATE}'")
-                        Dim tOTAL_PI As Decimal = GetData_Decimal("AMOUNT", $"RECORDED_ALLOW_DEDUC where BIO_NO = '{bioNo}' and CATEGORY = 'PERFORMANCE INCENTIVES' and PAYDATE = '{PAYDATE}'")
-                        Dim tOTAL_LATE_UT As Decimal = GetData_Decimal("TOTAL_LATE_UT", $"PAYROLL_PAYOUT where  BIOMETRIC_ID = '{bioNo}' and PAYDATE = '{PAYDATE}'")
-
-                        OTHER_INCOME = (tOTAL_ECOLA + tOTAL_SIL + tOTAL_PI) - tOTAL_LATE_UT
+                        Dim OTHER_INCOME As Decimal = allowSum - tOTAL_LATE_UT
                         Dim TOTALS As Decimal = tOTAL_BASIC + OTHER_INCOME
 
-                        If range.ToShortDateString = "5/15/2024" Then
-                            Dim fromRematic As Decimal = GetData_Decimal("AMOUNT", $"PAYROLL_13MONTH where  BIO_NO = '{bioNo}' and PAYDATE = '5/15/2024'")
-                            If fromRematic <> 0 And noRemantic Then
-                                dt.Rows.Add(FULLNAME, "Dec. to Feb. 2024", "-", "-", "-", fromRematic.ToString("N"))
-                                noRemantic = False
-                            End If
+                        If datee = New DateTime(2024, 5, 15) AndAlso fromRematic <> 0D AndAlso noRemantic Then
+                            dt.Rows.Add(FULLNAME, "Dec. to Feb. 2024", "-", "-", "-", fromRematic.ToString("N"))
+                            noRemantic = False
                         End If
 
-                        dt.Rows.Add(FULLNAME, CDate(PAYDATE).ToString("MMMM dd, yyyy"), NO_OF_DAYS, tOTAL_BASIC.ToString("N"), OTHER_INCOME.ToString("N"), TOTALS.ToString("N"))
-
-                    End With
-                    frmMainForm.AppProgressBar.Value += 1
-                Next
-
-                Dim dataSource As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet1", dt)
-                report.LocalReport.ReportEmbeddedResource = "WindowsApp1.rpt_13Month.rdlc"
-                report.LocalReport.DataSources.Add(dataSource)
-                report.RefreshReport()
-                progressBarEnd()
+                        dt.Rows.Add(FULLNAME, pd.ToString("MMMM dd, yyyy"), NO_OF_DAYS, tOTAL_BASIC.ToString("N"), OTHER_INCOME.ToString("N"), TOTALS.ToString("N"))
+                    Next
+                End If
             End Using
+
+            Dim dataSource As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet1", dt)
+            report.LocalReport.ReportEmbeddedResource = "WindowsApp1.rpt_13Month.rdlc"
+            report.LocalReport.DataSources.Add(dataSource)
+            report.RefreshReport()
 
         Catch ex As Exception
             MsgBox(ex.ToString)

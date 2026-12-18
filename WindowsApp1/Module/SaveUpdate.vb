@@ -1620,6 +1620,7 @@ Module SaveUpdate
                     '============================= BRANCH NEW MINIMUM RATE COVERED ==============================
                     Dim NEW_RATE_DAYS_COVERED As Double = 0 : Dim NEW_RATE_LATE_COVERED As Double = 0
                     Dim NEW_RATE_UT_COVERED As Double = 0 : Dim NEW_RATE_OT_COVERED As Double = 0
+                    Dim NEW_RATE_REGHOLIDAY_COVERED As Double = 0 : Dim NEW_RATE_SPECHOLIDAY_COVERED As Double = 0
 
                     ''============================================= ATTENDANCE (TOTAL DAYS) =========================================================
                     Dim sql_1 As String = $"Select * From PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{bioNo}' and paydate = '{paydate_}'"
@@ -1665,8 +1666,8 @@ Module SaveUpdate
                                         NEW_RATE_LATE_COVERED = IIf(IsDBNull(.Item("NEW_RATE_LATE_COVERED")), 0, .Item("NEW_RATE_LATE_COVERED"))
                                         NEW_RATE_UT_COVERED = IIf(IsDBNull(.Item("NEW_RATE_UT_COVERED")), 0, .Item("NEW_RATE_UT_COVERED"))
                                         NEW_RATE_OT_COVERED = IIf(IsDBNull(.Item("NEW_RATE_OT_COVERED")), 0, .Item("NEW_RATE_OT_COVERED"))
-                                        NEW_RATE_OT_COVERED = IIf(IsDBNull(.Item("NEW_RATE_OT_COVERED")), 0, .Item("NEW_RATE_OT_COVERED"))
-                                        NEW_RATE_OT_COVERED = IIf(IsDBNull(.Item("NEW_RATE_OT_COVERED")), 0, .Item("NEW_RATE_OT_COVERED"))
+                                        NEW_RATE_REGHOLIDAY_COVERED = IIf(IsDBNull(.Item("NEW_RATE_REGHOLIDAY_COVERED")), 0, .Item("NEW_RATE_REGHOLIDAY_COVERED"))
+                                        NEW_RATE_SPECHOLIDAY_COVERED = IIf(IsDBNull(.Item("NEW_RATE_SPECHOLIDAY_COVERED")), 0, .Item("NEW_RATE_SPECHOLIDAY_COVERED"))
 
                                     End If
                                 End If
@@ -1687,14 +1688,23 @@ Module SaveUpdate
 
                         TotalBasic = (old_days * Old_Rate) + (new_days * rate)
 
-                        Dim newMin_rholiday As Integer = REG_SPEC_HOLIDAY(bioNo, paydate_).rholiday
-                        Dim newMin_sholiday As Integer = REG_SPEC_HOLIDAY(bioNo, paydate_).sholiday
+                        Dim newMin_rholiday As Double = If(branch_manual, NEW_RATE_REGHOLIDAY_COVERED, CDbl(REG_SPEC_HOLIDAY(bioNo, paydate_).rholiday))
+                        Dim newMin_sholiday As Double = If(branch_manual, NEW_RATE_SPECHOLIDAY_COVERED, CDbl(REG_SPEC_HOLIDAY(bioNo, paydate_).sholiday))
 
-                        Dim old_rholiday As Decimal = ((RegularHol - newMin_rholiday) * Old_Rate) * regHoliday
-                        Dim new_rholiday As Decimal = (newMin_rholiday * rate) * regHoliday
+                        ' Iwas negative old_rholiday (na nagbibigay ng phantom +16 pesos kapag RegularHol = 0)
+                        Dim validRegHolTotal As Double = Math.Max(0, RegularHol)
+                        Dim validNewRegHol As Double = Math.Max(0, Math.Min(validRegHolTotal, newMin_rholiday))
+                        Dim validOldRegHol As Double = Math.Max(0, validRegHolTotal - validNewRegHol)
 
-                        Dim old_sholiday As Decimal = (((SpecialHol_hrs - newMin_sholiday) / 8) * Old_Rate) * specHoliday
-                        Dim new_sholiday As Decimal = ((newMin_sholiday / 8) * rate) * specHoliday
+                        Dim validSpecHrsTotal As Double = Math.Max(0, SpecialHol_hrs)
+                        Dim validNewSpecHrs As Double = Math.Max(0, Math.Min(validSpecHrsTotal, newMin_sholiday))
+                        Dim validOldSpecHrs As Double = Math.Max(0, validSpecHrsTotal - validNewSpecHrs)
+
+                        Dim old_rholiday As Decimal = CDec(validOldRegHol) * Old_Rate * CDec(regHoliday)
+                        Dim new_rholiday As Decimal = CDec(validNewRegHol) * rate * CDec(regHoliday)
+
+                        Dim old_sholiday As Decimal = CDec(validOldSpecHrs / 8) * Old_Rate * CDec(specHoliday)
+                        Dim new_sholiday As Decimal = CDec(validNewSpecHrs / 8) * rate * CDec(specHoliday)
 
                         TotalREGHol = old_rholiday + new_rholiday
                         TotalSPECHol = old_sholiday + new_sholiday
@@ -1794,9 +1804,19 @@ Module SaveUpdate
                     End If
 
                     If (CDate(paydate_).Month = 5 Or CDate(paydate_).Month = 12) And CDate(paydate_).Day = 15 Then ' FOR 13 MONTH PAY (MAY & DECEMBER)=============== 
-                        Dim Month13 As Decimal = Get13Month(bioNo)
+                        Dim Month13 As Decimal = Get13Month(bioNo, CDate(paydate_))
                         Allowances = Allowances + Month13
                         Save_Recorded_Allow_Deduc(bioNo, paydate_, "13th Month Pay", Month13, "ALLOWANCE")
+                    End If
+
+                    Dim silPayDate As Date = CDate(paydate_).Date
+                    If silPayDate.Month = 1 AndAlso silPayDate.Day = 15 Then ' FOR UNUSED SIL REFUND (PREVIOUS YEAR) ===============
+                        Dim silRefundDays As Double = GetUnusedSILRefundDays(bioNo, silPayDate)
+                        If silRefundDays > 0 Then
+                            Dim silRefundAmount As Decimal = Math.Round(CDec(silRefundDays) * rate, 2, MidpointRounding.AwayFromZero)
+                            Allowances += silRefundAmount
+                            Save_Recorded_Allow_Deduc(bioNo, paydate_, $"SIL Refund ({silPayDate.Year - 1})", silRefundAmount, "ALLOWANCE")
+                        End If
                     End If
 
                     '============================================= OTHER ALLOWANCES =========================================================
@@ -3265,5 +3285,71 @@ Module SaveUpdate
             End Using
         End If
     End Sub
+
+    Friend Function GetSILEntitlement(dateHiredObj As Object, asOfDate As Date) As Double
+        If dateHiredObj Is Nothing OrElse IsDBNull(dateHiredObj) Then Return 0
+        Dim dateHired As Date
+        If Not Date.TryParse(dateHiredObj.ToString(), dateHired) Then Return 0
+
+        If asOfDate.Date >= dateHired.Date.AddYears(5) Then
+            Return 10
+        ElseIf asOfDate.Date >= dateHired.Date.AddYears(1) Then
+            Return 5
+        End If
+        Return 0
+    End Function
+
+    Friend Function GetSILUsedInYear(bioNo As String, targetYear As Integer) As Double
+        If String.IsNullOrWhiteSpace(bioNo) Then Return 0
+
+        Dim attSil As Double = 0
+        Dim schedSil As Double = 0
+        Dim tableSil As Double = 0
+
+        Using ds1 As DataSet = LoadSQL($"SELECT COALESCE(SUM(SIL), 0) AS TOTS FROM PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{bioNo}' AND EXTRACT(YEAR FROM PAYDATE) = {targetYear}", "PAYROLL_ATTENDANCE")
+            If ds1 IsNot Nothing AndAlso ds1.Tables.Count > 0 AndAlso ds1.Tables(0).Rows.Count > 0 Then
+                attSil = CDbl(ds1.Tables(0).Rows(0)("TOTS"))
+            End If
+        End Using
+
+        Using ds2 As DataSet = LoadSQL($"SELECT COALESCE(SUM(SIL), 0) AS TOTS FROM PAYROLL_SCHED_COUNT WHERE BIO_NO = '{bioNo}' AND EXTRACT(YEAR FROM PAYDATE) = {targetYear}", "PAYROLL_SCHED_COUNT")
+            If ds2 IsNot Nothing AndAlso ds2.Tables.Count > 0 AndAlso ds2.Tables(0).Rows.Count > 0 Then
+                schedSil = CDbl(ds2.Tables(0).Rows(0)("TOTS"))
+            End If
+        End Using
+
+        Using ds3 As DataSet = LoadSQL($"SELECT COALESCE(SUM(""COUNT""), 0) AS TOTS FROM PAYROLL_SIL WHERE BIONO = '{bioNo}' AND EXTRACT(YEAR FROM PAYDATE) = {targetYear}", "PAYROLL_SIL")
+            If ds3 IsNot Nothing AndAlso ds3.Tables.Count > 0 AndAlso ds3.Tables(0).Rows.Count > 0 Then
+                tableSil = CDbl(ds3.Tables(0).Rows(0)("TOTS"))
+            End If
+        End Using
+
+        ' Iwas double-count sa Head Office (parehong nasa PAYROLL_ATTENDANCE at PAYROLL_SIL)
+        Return Math.Max(attSil + schedSil, tableSil)
+    End Function
+
+    Friend Function GetUnusedSILRefundDays(bioNo As String, payDate As Date) As Double
+        If payDate.Month <> 1 OrElse payDate.Day <> 15 Then Return 0
+
+        Dim prevYear As Integer = payDate.Year - 1
+        Dim yearEnd As New Date(prevYear, 12, 31)
+
+        Using ds As DataSet = LoadSQL($"SELECT DATEHIRED, EMP_STATUS FROM TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'", "TBL_EMPLOYEE")
+            If ds Is Nothing OrElse ds.Tables.Count = 0 OrElse ds.Tables(0).Rows.Count = 0 Then Return 0
+
+            Dim dr As DataRow = ds.Tables(0).Rows(0)
+            Dim empStat As String = If(IsDBNull(dr("EMP_STATUS")), "", dr("EMP_STATUS").ToString().Trim().ToUpper())
+            If empStat = "INACTIVE" Then Return 0
+
+            Dim entitledDays As Double = GetSILEntitlement(dr("DATEHIRED"), yearEnd)
+            If entitledDays <= 0 Then Return 0
+
+            Dim usedDays As Double = GetSILUsedInYear(bioNo, prevYear)
+            Dim unusedDays As Double = Math.Max(0, entitledDays - usedDays)
+
+            ' Maximum 5 days lang ang refundable (kahit 10 days ang entitlement ng 5+ years)
+            Return Math.Min(5, unusedDays)
+        End Using
+    End Function
 
 End Module

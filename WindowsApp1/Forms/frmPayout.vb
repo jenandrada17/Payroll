@@ -328,16 +328,29 @@ Public Class frmPayout
             '===================== MINIMUM RATE CHANGED ===================== 
             If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{paydate_}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{BIO_NO}' AND MINIMUM_RATE_UPDATED_AT = '{paydate_}'") Then
                 Dim Old_Rate As Decimal = GetData_Decimal("OLD_RATE", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{BIO_NO}'")
-                Dim newMin_rholiday As Integer = REG_SPEC_HOLIDAY(BIO_NO, paydate_).rholiday
-                Dim newMin_sholiday As Integer = REG_SPEC_HOLIDAY(BIO_NO, paydate_).sholiday
+                Dim isBranchManual As Boolean = GetDataBoolean("BRANCH_MANUAL", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{BIO_NO}' AND PAYDATE = '{paydate_}'")
+                Dim newMin_rholiday As Double = If(isBranchManual,
+                                                   CDbl(GetData_Decimal("NEW_RATE_REGHOLIDAY_COVERED", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{BIO_NO}' AND PAYDATE = '{paydate_}'")),
+                                                   CDbl(REG_SPEC_HOLIDAY(BIO_NO, paydate_).rholiday))
+                Dim newMin_sholiday As Double = If(isBranchManual,
+                                                   CDbl(GetData_Decimal("NEW_RATE_SPECHOLIDAY_COVERED", $"PAYROLL_ATTENDANCE WHERE BIOMETRICID = '{BIO_NO}' AND PAYDATE = '{paydate_}'")),
+                                                   CDbl(REG_SPEC_HOLIDAY(BIO_NO, paydate_).sholiday))
 
-                Dim old_rholiday As Decimal = ((CDbl(RegularHol_TXT.Text) - newMin_rholiday) * Old_Rate) * regHoliday_
-                Dim new_rholiday As Decimal = (newMin_rholiday * rate) * regHoliday_
+                Dim totalRegHolDays As Double = Math.Max(0, CDbl(RegularHol_TXT.Text))
+                Dim validNewRegHol As Double = Math.Max(0, Math.Min(totalRegHolDays, newMin_rholiday))
+                Dim validOldRegHol As Double = Math.Max(0, totalRegHolDays - validNewRegHol)
 
-                Dim old_sholiday As Decimal = (((CDbl(SpecialHol_TXT.Text) - newMin_sholiday) / 8) * Old_Rate) * specHoliday_
-                Dim new_sholiday As Decimal = ((newMin_sholiday / 8) * rate) * specHoliday_
+                Dim totalSpecHolHrs As Double = Math.Max(0, CDbl(SpecialHol_TXT.Text))
+                Dim validNewSpecHrs As Double = Math.Max(0, Math.Min(totalSpecHolHrs, newMin_sholiday))
+                Dim validOldSpecHrs As Double = Math.Max(0, totalSpecHolHrs - validNewSpecHrs)
 
-                If fix_monthly_rate Then
+                Dim old_rholiday As Decimal = CDec(validOldRegHol) * Old_Rate * CDec(regHoliday_)
+                Dim new_rholiday As Decimal = CDec(validNewRegHol) * CDec(rate) * CDec(regHoliday_)
+
+                Dim old_sholiday As Decimal = CDec(validOldSpecHrs / 8) * Old_Rate * CDec(specHoliday_)
+                Dim new_sholiday As Decimal = CDec(validNewSpecHrs / 8) * CDec(rate) * CDec(specHoliday_)
+
+                If RateFixYes_RB.Checked Then
                     reg_holiday = 0
                     spec_holiday = 0
                 Else
@@ -600,6 +613,7 @@ Public Class frmPayout
         Additional_Panel.BackColor = Color.LightCoral
         PopulateComboBox(cbCategoryAdd, "CATEGORIES WHERE NAME = 'PAYOUT ADDITIONAL'", "CATEGORY")
         If paydate_ = $"12/15/{CDate(paydate_).Year}" Then cbCategoryAdd.Items.Add($"Loyalty & Performance Bonus {CDate(paydate_).Year}")
+        If CDate(paydate_).Month = 1 AndAlso CDate(paydate_).Day = 15 Then cbCategoryAdd.Items.Add($"SIL Refund ({CDate(paydate_).Year - 1})")
     End Sub
 
     Private Sub Additional_Panel_MouseDown(sender As Object, e As MouseEventArgs) Handles Additional_Panel.MouseDown

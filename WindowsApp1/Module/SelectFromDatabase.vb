@@ -320,201 +320,153 @@ Module SelectFromDatabase
 
     Public Sub Load_Loans(listview As ListView, tablee As String, category As String, Optional ByVal str As String = "")
         Try
-
-            Dim secured_str As String = str
-            secured_str = DreadKnight(secured_str)
-            Dim strWords As String() = secured_str.Split(New Char() {" "c})
-            Dim name As String
-            Dim mysql As String
-            If str.Length <> 0 Then
-
-                mysql = $"Select A.*, A.BIO_NO as bioNo, B.*, 
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME 
-                            from {tablee} A 
-                            inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIO_NO 
-                            Where A.CATEGORY = '{category}' AND ("
-
-                For Each name In strWords
-                    mysql &= $"{vbCr}UPPER(A.BIO_NO) Like UPPER('%{name}%') OR "
-                    mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                    mysql &= $"{vbCr}UPPER(COMPANY) Like UPPER('%{name}%') OR "
-                    mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%') OR "
-                    mysql &= $"{vbCr}UPPER(A.STATUS) Like UPPER('%{name}%')) AND 
-                            NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})
-                            ORDER BY FULLNAME ASC "
+            Dim searchFilter As String = ""
+            If Not String.IsNullOrWhiteSpace(str) Then
+                Dim secured_str As String = DreadKnight(str.Trim())
+                Dim strWords As String() = secured_str.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+                For Each word As String In strWords
+                    searchFilter &= $" AND (UPPER(A.BIO_NO) LIKE UPPER('%{word}%') " &
+                                    $"OR UPPER(B.LASTNAME || ', ' || B.FIRSTNAME || " &
+                                    $"CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || " &
+                                    $"CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END) LIKE UPPER('%{word}%') " &
+                                    $"OR UPPER(B.COMPANY) LIKE UPPER('%{word}%') " &
+                                    $"OR UPPER(B.BRANCHCODE) LIKE UPPER('%{word}%') " &
+                                    $"OR UPPER(A.STATUS) LIKE UPPER('%{word}%'))"
                 Next
-
-            Else
-                mysql = $"Select A.*, A.BIO_NO as bioNo, B.*, 
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME 
-                            from {tablee} A 
-                            inner join TBL_EMPLOYEE B On B.BIOMETRICID = A.BIO_NO 
-                            Where A.CATEGORY = '{category}' AND
-                            NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})
-                            ORDER BY FULLNAME ASC "
             End If
+
+            Dim mysql As String = $"SELECT 
+                        A.ID,
+                        A.BIO_NO AS bioNo,
+                        A.PRINCIPAL,
+                        A.AMORT,
+                        A.DATEE,
+                        A.STATUS,
+                        B.LASTNAME || ', ' || B.FIRSTNAME || 
+                        CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                        CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                    FROM {tablee} A
+                    INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO
+                    WHERE A.CATEGORY = '{category}'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM USER_ACCESSIBILITY UA
+                          WHERE UA.COMPANY = B.COMPANY
+                            AND UA.USERID = {userID}
+                      )
+                      {searchFilter}
+                    ORDER BY FULLNAME ASC"
 
             TestingScript_String(mysql)
             Using ds As DataSet = LoadSQL(mysql, tablee)
-                rowCount = ds.Tables(0).Rows.Count
-                Dim maxEntries As Integer = ds.Tables(0).Rows.Count
-                frmMainForm.AppProgressBar.Maximum = maxEntries
-                frmMainForm.AppProgressBar.Visible = True
-                listview.Items.Clear()
+                If ds Is Nothing OrElse ds.Tables.Count = 0 Then Exit Sub
 
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-                        Dim datee As DateTime = .Item("DATEE")
-                        Dim lv As ListViewItem = listview.Items.Add(.Item("FULLNAME"))
-                        lv.SubItems.Add(FormatNumber(.Item("PRINCIPAL")))
-                        lv.SubItems.Add(FormatNumber(.Item("AMORT"))).Tag = .Item("ID")
-                        lv.SubItems.Add(datee.ToString("MMM dd, yyyy")).Tag = .Item("bioNo")
+                Dim rows As DataRowCollection = ds.Tables(0).Rows
+                rowCount = rows.Count
+                Dim items As New List(Of ListViewItem)(rows.Count)
 
-                        If IsDBNull(.Item("STATUS")) Then
-                        ElseIf .Item("STATUS") = "PAID" Then
-                            lv.BackColor = Color.LightCoral
-                        End If
+                For Each dr As DataRow In rows
+                    Dim datee As DateTime = CDate(dr("DATEE"))
+                    Dim lv As New ListViewItem(dr("FULLNAME").ToString())
+                    lv.SubItems.Add(FormatNumber(dr("PRINCIPAL")))
+                    lv.SubItems.Add(FormatNumber(dr("AMORT"))).Tag = dr("ID")
+                    lv.SubItems.Add(datee.ToString("MMM dd, yyyy")).Tag = dr("bioNo")
 
-                    End With
-                    frmMainForm.AppProgressBar.Value += 1
+                    If Not IsDBNull(dr("STATUS")) AndAlso dr("STATUS").ToString() = "PAID" Then
+                        lv.BackColor = Color.LightCoral
+                    End If
+
+                    items.Add(lv)
                 Next
 
+                listview.BeginUpdate()
+                Try
+                    listview.Items.Clear()
+                    If items.Count > 0 Then
+                        listview.Items.AddRange(items.ToArray())
+                    End If
+                Finally
+                    listview.EndUpdate()
+                End Try
             End Using
-
-            frmMainForm.AppProgressBar.Value = 0
-            frmMainForm.AppProgressBar.Maximum = 1000
-            frmMainForm.AppProgressBar.Visible = False
         Catch ex As Exception
             Console.WriteLine($"Error - {vbCrLf}{ex}")
         End Try
     End Sub
 
     Public Sub Load_Other_Deduction(listview As ListView, tablee As String, category As String, Optional ByVal str As String = "")
-
         Try
-
-            Dim secured_str As String = str
-            secured_str = DreadKnight(secured_str)
-            Dim strWords As String() = secured_str.Split(New Char() {" "c})
-            Dim name As String
-            Dim mysql As String
-            If str.Length <> 0 Then
-
-                mysql = $"Select A.*, A.BIO_NO as bioNo, B.*, 
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME
-                            from {tablee} A 
-                            inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIO_NO 
-                            Where A.CATEGORY = '{category}' AND ("
-
-                For Each name In strWords
-                    mysql &= $"{vbCr}UPPER(A.BIO_NO) Like UPPER('%{name}%') OR "
-                    mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                    mysql &= $"{vbCr}UPPER(COMPANY) Like UPPER('%{name}%') OR "
-                    mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%')) AND
-                            NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})
-                            ORDER BY FULLNAME ASC "
+            Dim searchFilter As String = ""
+            If Not String.IsNullOrWhiteSpace(str) Then
+                Dim secured_str As String = DreadKnight(str.Trim())
+                Dim strWords As String() = secured_str.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+                For Each word As String In strWords
+                    searchFilter &= $" AND (UPPER(A.BIO_NO) LIKE UPPER('%{word}%') " &
+                                    $"OR UPPER(B.LASTNAME || ', ' || B.FIRSTNAME || " &
+                                    $"CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || " &
+                                    $"CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END) LIKE UPPER('%{word}%') " &
+                                    $"OR UPPER(B.COMPANY) LIKE UPPER('%{word}%') " &
+                                    $"OR UPPER(B.BRANCHCODE) LIKE UPPER('%{word}%'))"
                 Next
-
-            Else
-                mysql = $"Select A.*, A.BIO_NO as bioNo, B.*, 
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME
-                            from {tablee} A 
-                            inner join TBL_EMPLOYEE B On B.BIOMETRICID = A.BIO_NO 
-                            Where A.CATEGORY = '{category}' AND
-                            NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})"
             End If
+
+            Dim mysql As String = $"SELECT 
+                        A.ID,
+                        A.BIO_NO AS bioNo,
+                        A.AMORT,
+                        A.DATEE,
+                        A.SCHEDULE,
+                        A.STATUS,
+                        B.LASTNAME || ', ' || B.FIRSTNAME || 
+                        CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                        CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                    FROM {tablee} A
+                    INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO
+                    WHERE A.CATEGORY = '{category}'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM USER_ACCESSIBILITY UA
+                          WHERE UA.COMPANY = B.COMPANY
+                            AND UA.USERID = {userID}
+                      )
+                      {searchFilter}
+                    ORDER BY FULLNAME ASC"
 
             TestingScript_String(mysql)
             Using ds As DataSet = LoadSQL(mysql, tablee)
-                rowCount = ds.Tables(0).Rows.Count
-                Dim maxEntries As Integer = ds.Tables(0).Rows.Count
-                frmMainForm.AppProgressBar.Maximum = maxEntries
-                frmMainForm.AppProgressBar.Visible = True
-                listview.Items.Clear()
+                If ds Is Nothing OrElse ds.Tables.Count = 0 Then Exit Sub
 
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-                        Dim datee As DateTime = .Item("DATEE")
-                        Dim lv As ListViewItem = listview.Items.Add(.Item("FULLNAME"))
-                        lv.SubItems.Add(FormatNumber(.Item("AMORT")))
-                        lv.SubItems.Add(datee.ToString("MMM dd, yyyy")).Tag = .Item("ID")
-                        lv.SubItems.Add(.Item("SCHEDULE")).Tag = .Item("bioNo")
+                Dim rows As DataRowCollection = ds.Tables(0).Rows
+                rowCount = rows.Count
+                Dim items As New List(Of ListViewItem)(rows.Count)
 
-                        If IsDBNull(.Item("STATUS")) Then
-                        ElseIf .Item("STATUS") = "OFF" Then
-                            lv.BackColor = Color.LightCoral
-                        End If
+                For Each dr As DataRow In rows
+                    Dim datee As DateTime = CDate(dr("DATEE"))
+                    Dim lv As New ListViewItem(dr("FULLNAME").ToString())
+                    lv.SubItems.Add(FormatNumber(dr("AMORT")))
+                    lv.SubItems.Add(datee.ToString("MMM dd, yyyy")).Tag = dr("ID")
+                    lv.SubItems.Add(If(IsDBNull(dr("SCHEDULE")), "", dr("SCHEDULE").ToString())).Tag = dr("bioNo")
 
-                    End With
-                    frmMainForm.AppProgressBar.Value += 1
+                    If Not IsDBNull(dr("STATUS")) AndAlso dr("STATUS").ToString() = "OFF" Then
+                        lv.BackColor = Color.LightCoral
+                    End If
+
+                    items.Add(lv)
                 Next
 
+                listview.BeginUpdate()
+                Try
+                    listview.Items.Clear()
+                    If items.Count > 0 Then
+                        listview.Items.AddRange(items.ToArray())
+                    End If
+                Finally
+                    listview.EndUpdate()
+                End Try
             End Using
-
-            frmMainForm.AppProgressBar.Value = 0
-            frmMainForm.AppProgressBar.Maximum = 1000
-            frmMainForm.AppProgressBar.Visible = False
-
         Catch ex As Exception
             Console.WriteLine($"Error - {vbCrLf}{ex}")
         End Try
-
     End Sub
 
     Friend Sub REGULDARHolidayLists(LV As ListView)
@@ -1184,24 +1136,29 @@ Module SelectFromDatabase
     End Sub
 
     Public Sub PopulateComboBoxes_PayDate(combos As List(Of ComboBox), table As String, column As String)
-        Dim sql As String = $"SELECT DISTINCT({column}) FROM {table} ORDER BY {column} DESC"
-        Dim rdr As FbDataReader = LoadSQL_byDataReader(sql)
+        Dim sql As String = $"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY {column} DESC"
+        Dim data As New List(Of Object)()
 
-        Dim data As New List(Of String)
-
-        While rdr.Read()
-            If rdr.HasRows Then
-                Dim value As String = rdr.Item(0).ToString()
-
-                If Not String.IsNullOrEmpty(value) Then
-                    data.Add(CDate(value).ToString("d"))
-                End If
+        Using ds As DataSet = LoadSQL(sql, table)
+            If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                For Each dr As DataRow In ds.Tables(0).Rows
+                    Dim value As String = dr(0).ToString()
+                    If Not String.IsNullOrEmpty(value) Then
+                        data.Add(CDate(value).ToString("d"))
+                    End If
+                Next
             End If
-        End While
+        End Using
 
+        Dim arr As Object() = data.ToArray()
         For Each combo As ComboBox In combos
-            combo.Items.Clear()
-            combo.Items.AddRange(data.ToArray())
+            combo.BeginUpdate()
+            Try
+                combo.Items.Clear()
+                If arr.Length > 0 Then combo.Items.AddRange(arr)
+            Finally
+                combo.EndUpdate()
+            End Try
         Next
     End Sub
 
@@ -1580,97 +1537,78 @@ Module SelectFromDatabase
     End Sub
 
     Friend Sub Lists_deduction(LV As ListView, Optional searchName As String = "")
-
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"select A.*, A.id as deduc_id, B.*, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME  
-                    from PAYROLL_DEDUCTION A 
-                    inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIO_NO 
-                    WHERE (A.CATEGORY <> 'SSS LOAN' OR  A.CATEGORY <> 'PAG-IBIG LOAN') AND ("
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(A.BIO_NO) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-
-                'RESTRICTED ACCESS - NOT SHOWING EMPLOYEE IF COMPANY IS NOT IN USER ACCESSIBILITY
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%'))  
-                        AND NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})
-                        ORDER BY FULLNAME ASC "
+        Dim searchFilter As String = ""
+        If Not String.IsNullOrWhiteSpace(searchName) Then
+            Dim secured_str As String = DreadKnight(searchName.Trim())
+            Dim strWords As String() = secured_str.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+            For Each word As String In strWords
+                searchFilter &= $" AND (UPPER(A.BIO_NO) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(B.LASTNAME || ', ' || B.FIRSTNAME || " &
+                                $"CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || " &
+                                $"CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(B.COMPANY) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(B.BRANCHCODE) LIKE UPPER('%{word}%'))"
             Next
-
-        Else
-            mysql = $"select A.*, A.id as deduc_id, B.*, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME  
-                    from PAYROLL_DEDUCTION A 
-                    inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIO_NO 
-                    WHERE (A.CATEGORY <> 'SSS LOAN' OR  A.CATEGORY <> 'PAG-IBIG LOAN') AND 
-                    NOT EXISTS (
-                        SELECT 1
-                        FROM USER_ACCESSIBILITY UA
-                        WHERE UA.COMPANY = B.COMPANY
-                        AND UA.USERID = {userID})
-                    ORDER BY FULLNAME ASC"
         End If
+
+        Dim mysql As String = $"SELECT 
+                    A.ID AS deduc_id,
+                    A.BIO_NO,
+                    A.CATEGORY,
+                    A.PRINCIPAL,
+                    A.AMORT,
+                    A.DATEE,
+                    A.SCHEDULE,
+                    A.STATUS,
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                FROM PAYROLL_DEDUCTION A
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO
+                WHERE COALESCE(A.CATEGORY, '') NOT IN ('SSS LOAN', 'PAG-IBIG LOAN')
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM USER_ACCESSIBILITY UA
+                      WHERE UA.COMPANY = B.COMPANY
+                        AND UA.USERID = {userID}
+                  )
+                  {searchFilter}
+                ORDER BY FULLNAME ASC"
 
         TestingScript_String(mysql)
 
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_DEDUCTION")
-            LV.Items.Clear()
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                With dr
+            If ds Is Nothing OrElse ds.Tables.Count = 0 Then Exit Sub
 
-                    Dim PRINCIPAL As Decimal = .Item("PRINCIPAL")
-                    Dim AMORT As Decimal = .Item("AMORT")
+            Dim rows As DataRowCollection = ds.Tables(0).Rows
+            Dim items As New List(Of ListViewItem)(rows.Count)
 
-                    Dim i As ListViewItem = LV.Items.Add(.Item("FULLNAME"))
-                    i.SubItems.Add(.Item("CATEGORY")).Tag = .Item("BIO_NO")
-                    i.SubItems.Add(PRINCIPAL.ToString("N")).Tag = .Item("DATEE")
-                    i.SubItems.Add(AMORT.ToString("N"))
-                    i.SubItems.Add(IIf(IsDBNull(.Item("SCHEDULE")), "", .Item("SCHEDULE"))).Tag = .Item("deduc_id")
+            For Each dr As DataRow In rows
+                Dim PRINCIPAL As Decimal = If(IsDBNull(dr("PRINCIPAL")), 0D, CDec(dr("PRINCIPAL")))
+                Dim AMORT As Decimal = If(IsDBNull(dr("AMORT")), 0D, CDec(dr("AMORT")))
 
-                    If IsDBNull(.Item("STATUS")) Then
-                    ElseIf .Item("STATUS") = "PAID" Then
-                        i.BackColor = Color.LightCoral
-                    End If
+                Dim i As New ListViewItem(dr("FULLNAME").ToString())
+                i.SubItems.Add(dr("CATEGORY").ToString()).Tag = dr("BIO_NO")
+                i.SubItems.Add(PRINCIPAL.ToString("N")).Tag = dr("DATEE")
+                i.SubItems.Add(AMORT.ToString("N"))
+                i.SubItems.Add(If(IsDBNull(dr("SCHEDULE")), "", dr("SCHEDULE").ToString())).Tag = dr("deduc_id")
 
-                End With
+                If Not IsDBNull(dr("STATUS")) AndAlso dr("STATUS").ToString() = "PAID" Then
+                    i.BackColor = Color.LightCoral
+                End If
 
-                frmMainForm.AppProgressBar.Value += 1
+                items.Add(i)
             Next
-            progressBarEnd()
+
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If items.Count > 0 Then
+                    LV.Items.AddRange(items.ToArray())
+                End If
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
 
@@ -1849,329 +1787,362 @@ Module SelectFromDatabase
     End Sub
 
     Friend Sub Lists_Deduction_History(LV As ListView, Optional searchName As String = "")
-
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-            mysql = "select B.*, B.ID as deduc_idd, B.STATUS,
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME  
-                        from PAYROLL_DEDUCTION B inner join  TBL_EMPLOYEE A on B.BIO_NO = A.BIOMETRICID WHERE "
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(B.BIO_NO) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%') ORDER BY FULLNAME, CATEGORY ASC "
+        Dim searchFilter As String = ""
+        If Not String.IsNullOrWhiteSpace(searchName) Then
+            Dim secured_str As String = DreadKnight(searchName.Trim())
+            Dim strWords As String() = secured_str.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+            For Each word As String In strWords
+                searchFilter &= $" AND (UPPER(B.BIO_NO) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.LASTNAME || ', ' || A.FIRSTNAME || " &
+                                $"CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || " &
+                                $"CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.COMPANY) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.BRANCHCODE) LIKE UPPER('%{word}%'))"
             Next
-
-        Else
-
-            mysql = "select B.*, B.ID as deduc_idd, B.STATUS, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME  
-                    from PAYROLL_DEDUCTION B inner join  TBL_EMPLOYEE A on B.BIO_NO = A.BIOMETRICID ORDER BY FULLNAME, CATEGORY ASC "
-
         End If
 
+        Dim mysql As String = $"SELECT 
+                    B.ID AS deduc_idd,
+                    B.CATEGORY,
+                    B.AMORT,
+                    B.STATUS,
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME
+                FROM PAYROLL_DEDUCTION B
+                INNER JOIN TBL_EMPLOYEE A ON B.BIO_NO = A.BIOMETRICID
+                WHERE 1=1 {searchFilter}
+                ORDER BY FULLNAME, B.CATEGORY ASC"
+
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_DEDUCTION")
-            LV.Items.Clear()
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                With dr
-                    Dim i As ListViewItem = LV.Items.Add(.Item("FULLNAME"))
-                    i.SubItems.Add(.Item("CATEGORY")).Tag = .Item("deduc_idd")
-                    i.SubItems.Add(CDec(.Item("AMORT")).ToString("N"))
+            If ds Is Nothing OrElse ds.Tables.Count = 0 Then Exit Sub
 
-                    If Not .Item("STATUS").Equals(DBNull.Value) Then
-                        i.BackColor = Color.LightCoral
-                    End If
+            Dim rows As DataRowCollection = ds.Tables(0).Rows
+            Dim items As New List(Of ListViewItem)(rows.Count)
 
-                End With
-                frmMainForm.AppProgressBar.Value += 1
+            For Each dr As DataRow In rows
+                Dim amortVal As Decimal = If(IsDBNull(dr("AMORT")), 0D, CDec(dr("AMORT")))
+                Dim i As New ListViewItem(dr("FULLNAME").ToString())
+                i.SubItems.Add(If(IsDBNull(dr("CATEGORY")), "", dr("CATEGORY").ToString())).Tag = dr("deduc_idd")
+                i.SubItems.Add(amortVal.ToString("N"))
+
+                If Not IsDBNull(dr("STATUS")) Then
+                    i.BackColor = Color.LightCoral
+                End If
+
+                items.Add(i)
             Next
-            progressBarEnd()
+
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If items.Count > 0 Then LV.Items.AddRange(items.ToArray())
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
 
-#Region "TO DELETE"
-
-    'Friend Sub Lists_SIL(LV As ListView, year As String, Optional searchName As String = "")
-    '    If year = Nothing Then year = Date.Now.Year
-
-    '    Dim startt As New Date(year, 1, 31)
-    '    Dim endd As New Date(year, 12, 31)
-    '    'Dim endd As New Date(CInt(year) + 1, 1, 15)
-
-    '    Dim startDate As String = startt.ToString("yyyy-MM-dd")
-    '    Dim endDate As String = endd.ToString("yyyy-MM-dd")
-
-    '    Dim secured_str As String = searchName
-    '    secured_str = DreadKnight(secured_str)
-    '    Dim strWords As String() = secured_str.Split(New Char() {" "c})
-    '    Dim name As String
-    '    Dim mysql As String
-
-    '    If searchName.Length <> 0 Then
-    '        mysql = $"select COALESCE(sum(SIL), 0) AS TOTALS, A.BIOMETRICID, EMP_STATUS, 
-    '                    LASTNAME || ', ' || FIRSTNAME || 
-    '                    CASE
-    '                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-    '                        ELSE ''
-    '                    END || 
-    '                    CASE 
-    '                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-    '                        ELSE ''
-    '                    END AS FULLNAME
-    '                    from TBL_EMPLOYEE A 
-    '                    INNER JOIN PAYROLL_ATTENDANCE B on B.BIOMETRICID = A.BIOMETRICID 
-    '                    Where PAYDATE BETWEEN '{startDate}' AND '{endDate}' and ("
-
-    '        For Each name In strWords
-    '            mysql &= $"{vbCr}UPPER(A.BIOMETRICID) LIKE UPPER('%{name}%') OR "
-    '            mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-    '                                CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-    '                                END || 
-    '                                CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-    '                                END) LIKE UPPER('%{name}%') OR"
-    '            mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-    '            mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%'))  GROUP BY FULLNAME, A.BIOMETRICID, EMP_STATUS ORDER BY FULLNAME ASC "
-    '        Next
-    '    Else
-    '        mysql = $"select COALESCE(sum(SIL), 0) AS TOTALS, A.BIOMETRICID, EMP_STATUS, 
-    '                    LASTNAME || ', ' || FIRSTNAME || 
-    '                    CASE
-    '                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-    '                        ELSE ''
-    '                    END || 
-    '                    CASE 
-    '                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-    '                        ELSE ''
-    '                    END AS FULLNAME
-    '                    from TBL_EMPLOYEE A 
-    '                    INNER JOIN PAYROLL_ATTENDANCE B on B.BIOMETRICID = A.BIOMETRICID 
-    '                    Where PAYDATE BETWEEN '{startDate}' AND '{endDate}' 
-    '                    GROUP BY FULLNAME, A.BIOMETRICID, EMP_STATUS ORDER BY FULLNAME ASC "
-    '    End If
-
-    '    TestingScript_String(mysql)
-    '    Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-    '        LV.Items.Clear()
-    '        progressBarStart(ds.Tables(0).Rows.Count)
-    '        For Each dr In ds.Tables(0).Rows
-    '            With dr
-    '                Dim i As ListViewItem = LV.Items.Add(.Item("FULLNAME"))
-    '                i.SubItems.Add(.Item("TOTALS") + Get_SIL("PAYROLL_SCHED_COUNT", $"PAYROLL_SCHED_COUNT WHERE BIO_NO = '{ .item("BIOMETRICID")}' AND PAYDATE BETWEEN '{startDate}' AND '{endDate}'"))
-
-    '                If IsDBNull(.Item("EMP_STATUS")) Then
-    '                    i.BackColor = Color.Wheat
-    '                ElseIf String.IsNullOrWhiteSpace(.Item("EMP_STATUS")) Then
-    '                    i.BackColor = Color.Wheat
-    '                ElseIf .Item("EMP_STATUS") = "INACTIVE" Then
-    '                    i.BackColor = Color.Wheat
-    '                End If
-    '            End With
-    '            frmMainForm.AppProgressBar.Value += 1
-    '        Next
-    '        progressBarEnd()
-    '    End Using
-    'End Sub
-#End Region
-
     Friend Sub Lists_SIL(LV As ListView, year As String, Optional searchName As String = "")
-        If year = Nothing Then year = Date.Now.Year
+        Dim targetYear As Integer
+        If Not Integer.TryParse(year, targetYear) Then targetYear = Date.Now.Year
 
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-            mysql = $"select COALESCE(SUM(""COUNT""), 0) AS TOTALS, A.BIOMETRICID, EMP_STATUS, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME
-                        from TBL_EMPLOYEE A 
-                        INNER JOIN PAYROLL_SIL B on B.BIONO = A.BIOMETRICID 
-                        Where EXTRACT(YEAR FROM SIL_DATE) = {year} and ("
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(A.BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%'))  GROUP BY FULLNAME, A.BIOMETRICID, EMP_STATUS ORDER BY FULLNAME ASC "
+        Dim searchFilter As String = ""
+        If Not String.IsNullOrWhiteSpace(searchName) Then
+            Dim secured_str As String = DreadKnight(searchName.Trim())
+            Dim strWords As String() = secured_str.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+            For Each word As String In strWords
+                searchFilter &= $" AND (UPPER(A.BIOMETRICID) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.LASTNAME || ', ' || A.FIRSTNAME || " &
+                                $"CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || " &
+                                $"CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.COMPANY) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.BRANCHCODE) LIKE UPPER('%{word}%'))"
             Next
-        Else
-            mysql = $"select COALESCE(SUM(""COUNT""), 0) AS TOTALS, A.BIOMETRICID, EMP_STATUS, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME
-                        from TBL_EMPLOYEE A 
-                        INNER JOIN PAYROLL_SIL B on B.BIONO = A.BIOMETRICID 
-                        Where EXTRACT(YEAR FROM SIL_DATE) = {year}
-                        GROUP BY FULLNAME, A.BIOMETRICID, EMP_STATUS ORDER BY FULLNAME ASC "
         End If
+
+        ' 1. Flat bulk aggregation mula sa 3 SIL sources gamit ang PAYDATE (kapareho ng SIL Refund)
+        Dim attMap As New Dictionary(Of String, Double)(StringComparer.OrdinalIgnoreCase)
+        Using ds1 As DataSet = LoadSQL($"SELECT BIOMETRICID, COALESCE(SUM(SIL), 0) AS TOTS FROM PAYROLL_ATTENDANCE WHERE EXTRACT(YEAR FROM PAYDATE) = {targetYear} AND COALESCE(SIL, 0) > 0 GROUP BY BIOMETRICID", "PAYROLL_ATTENDANCE")
+            If ds1 IsNot Nothing AndAlso ds1.Tables.Count > 0 Then
+                For Each r As DataRow In ds1.Tables(0).Rows
+                    If Not IsDBNull(r("BIOMETRICID")) Then
+                        attMap(r("BIOMETRICID").ToString().Trim()) = CDbl(r("TOTS"))
+                    End If
+                Next
+            End If
+        End Using
+
+        Dim schedMap As New Dictionary(Of String, Double)(StringComparer.OrdinalIgnoreCase)
+        Using ds2 As DataSet = LoadSQL($"SELECT BIO_NO, COALESCE(SUM(SIL), 0) AS TOTS FROM PAYROLL_SCHED_COUNT WHERE EXTRACT(YEAR FROM PAYDATE) = {targetYear} AND COALESCE(SIL, 0) > 0 GROUP BY BIO_NO", "PAYROLL_SCHED_COUNT")
+            If ds2 IsNot Nothing AndAlso ds2.Tables.Count > 0 Then
+                For Each r As DataRow In ds2.Tables(0).Rows
+                    If Not IsDBNull(r("BIO_NO")) Then
+                        schedMap(r("BIO_NO").ToString().Trim()) = CDbl(r("TOTS"))
+                    End If
+                Next
+            End If
+        End Using
+
+        Dim silTableMap As New Dictionary(Of String, Double)(StringComparer.OrdinalIgnoreCase)
+        Using ds3 As DataSet = LoadSQL($"SELECT BIONO, COALESCE(SUM(""COUNT""), 0) AS TOTS FROM PAYROLL_SIL WHERE EXTRACT(YEAR FROM PAYDATE) = {targetYear} AND COALESCE(""COUNT"", 0) > 0 GROUP BY BIONO", "PAYROLL_SIL")
+            If ds3 IsNot Nothing AndAlso ds3.Tables.Count > 0 Then
+                For Each r As DataRow In ds3.Tables(0).Rows
+                    If Not IsDBNull(r("BIONO")) Then
+                        silTableMap(r("BIONO").ToString().Trim()) = CDbl(r("TOTS"))
+                    End If
+                Next
+            End If
+        End Using
+
+        ' 2. I-combine per employee (iwas double-count sa Head Office)
+        Dim allBios As New HashSet(Of String)(attMap.Keys, StringComparer.OrdinalIgnoreCase)
+        allBios.UnionWith(schedMap.Keys)
+        allBios.UnionWith(silTableMap.Keys)
+
+        Dim silTotals As New Dictionary(Of String, Double)(StringComparer.OrdinalIgnoreCase)
+        For Each bioKey As String In allBios
+            Dim attVal As Double = 0 : attMap.TryGetValue(bioKey, attVal)
+            Dim schedVal As Double = 0 : schedMap.TryGetValue(bioKey, schedVal)
+            Dim tblVal As Double = 0 : silTableMap.TryGetValue(bioKey, tblVal)
+            Dim usedSil As Double = Math.Max(attVal + schedVal, tblVal)
+            If usedSil > 0 Then silTotals(bioKey) = usedSil
+        Next
+
+        If silTotals.Count = 0 Then
+            LV.Items.Clear()
+            Exit Sub
+        End If
+
+        ' 3. Kunin ang pangalan at status mula sa TBL_EMPLOYEE
+        Dim mysql As String = $"SELECT 
+                    A.BIOMETRICID,
+                    A.EMP_STATUS,
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME
+                FROM TBL_EMPLOYEE A
+                WHERE 1=1
+                {searchFilter}
+                ORDER BY FULLNAME ASC"
 
         TestingScript_String(mysql)
         Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-            LV.Items.Clear()
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                With dr
-                    Dim i As ListViewItem = LV.Items.Add(.Item("FULLNAME"))
-                    i.SubItems.Add(.Item("TOTALS"))
+            If ds Is Nothing OrElse ds.Tables.Count = 0 Then Exit Sub
 
-                    If IsDBNull(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf String.IsNullOrWhiteSpace(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf .Item("EMP_STATUS") = "INACTIVE" Then
-                        i.BackColor = Color.Wheat
-                    End If
-                End With
-                frmMainForm.AppProgressBar.Value += 1
+            Dim items As New List(Of ListViewItem)(silTotals.Count)
+            For Each dr As DataRow In ds.Tables(0).Rows
+                Dim bioKey As String = dr("BIOMETRICID").ToString().Trim()
+                Dim totalUsed As Double = 0
+                If Not silTotals.TryGetValue(bioKey, totalUsed) Then Continue For
+
+                Dim i As New ListViewItem(dr("FULLNAME").ToString())
+                i.SubItems.Add(Math.Round(totalUsed, 2).ToString("0.##")).Tag = bioKey
+
+                If IsDBNull(dr("EMP_STATUS")) OrElse String.IsNullOrWhiteSpace(dr("EMP_STATUS").ToString()) OrElse dr("EMP_STATUS").ToString() = "INACTIVE" Then
+                    i.BackColor = Color.Wheat
+                End If
+
+                items.Add(i)
             Next
-            progressBarEnd()
+
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If items.Count > 0 Then LV.Items.AddRange(items.ToArray())
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
+
+    Friend Function Get13MonthLookup(Optional paydatee As DateTime = Nothing) As Dictionary(Of String, Decimal)
+        Dim allowMap As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
+        Dim basicMap As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
+        Dim lateMap As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
+        Dim rematicMap As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
+        Dim allBios As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+
+        Dim datee As DateTime = If(paydatee = Nothing, Date.Today, paydatee.Date)
+        Dim startDate As DateTime
+        Dim endDate As DateTime
+
+        If datee >= New DateTime(datee.Year, 5, 16) AndAlso datee <= New DateTime(datee.Year, 12, 31) Then
+            startDate = New DateTime(datee.Year, 5, 1)
+            endDate = New DateTime(datee.Year, 11, 30)
+        Else
+            startDate = New DateTime(datee.Year - 1, 12, 1)
+            endDate = New DateTime(datee.Year, 4, 30)
+        End If
+
+        Dim starting_date As String = startDate.ToString("yyyy-MM-dd")
+        Dim ending_date As String = endDate.ToString("yyyy-MM-dd")
+
+        Dim sqlAllow As String = $"SELECT 
+                BIO_NO,
+                COALESCE(SUM(CASE WHEN CATEGORY = 'ECOLA' THEN AMOUNT ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN CATEGORY LIKE '%SIL' THEN AMOUNT ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN CATEGORY = 'PERFORMANCE INCENTIVES' THEN AMOUNT ELSE 0 END), 0) AS ALLOW_TOTAL
+            FROM RECORDED_ALLOW_DEDUC
+            WHERE PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'
+              AND (CATEGORY IN ('ECOLA', 'PERFORMANCE INCENTIVES') OR CATEGORY LIKE '%SIL')
+            GROUP BY BIO_NO"
+
+        Using ds1 As DataSet = LoadSQL(sqlAllow, "RECORDED_ALLOW_DEDUC")
+            If ds1 IsNot Nothing AndAlso ds1.Tables.Count > 0 Then
+                For Each dr As DataRow In ds1.Tables(0).Rows
+                    If Not IsDBNull(dr("BIO_NO")) Then
+                        Dim k As String = dr("BIO_NO").ToString().Trim()
+                        allowMap(k) = CDec(dr("ALLOW_TOTAL"))
+                        allBios.Add(k)
+                    End If
+                Next
+            End If
+        End Using
+
+        Dim sqlPayout As String = $"SELECT 
+                BIOMETRIC_ID,
+                COALESCE(SUM(TOTAL_BASIC), 0) AS BASIC_TOTAL,
+                COALESCE(SUM(TOTAL_LATE_UT), 0) AS LATE_TOTAL
+            FROM PAYROLL_PAYOUT
+            WHERE PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'
+            GROUP BY BIOMETRIC_ID"
+
+        Using ds2 As DataSet = LoadSQL(sqlPayout, "PAYROLL_PAYOUT")
+            If ds2 IsNot Nothing AndAlso ds2.Tables.Count > 0 Then
+                For Each dr As DataRow In ds2.Tables(0).Rows
+                    If Not IsDBNull(dr("BIOMETRIC_ID")) Then
+                        Dim k As String = dr("BIOMETRIC_ID").ToString().Trim()
+                        basicMap(k) = CDec(dr("BASIC_TOTAL"))
+                        lateMap(k) = CDec(dr("LATE_TOTAL"))
+                        allBios.Add(k)
+                    End If
+                Next
+            End If
+        End Using
+
+        If datee = New DateTime(2024, 5, 15) Then
+            Using ds3 As DataSet = LoadSQL("SELECT BIO_NO, MAX(COALESCE(AMOUNT, 0)) AS REMATIC_AMT FROM PAYROLL_13MONTH WHERE PAYDATE = '2024-05-15' GROUP BY BIO_NO", "PAYROLL_13MONTH")
+                If ds3 IsNot Nothing AndAlso ds3.Tables.Count > 0 Then
+                    For Each dr As DataRow In ds3.Tables(0).Rows
+                        If Not IsDBNull(dr("BIO_NO")) Then
+                            Dim k As String = dr("BIO_NO").ToString().Trim()
+                            rematicMap(k) = CDec(dr("REMATIC_AMT"))
+                            allBios.Add(k)
+                        End If
+                    Next
+                End If
+            End Using
+        End If
+
+        Dim lookup As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
+        For Each k As String In allBios
+            Dim aVal As Decimal = 0D : allowMap.TryGetValue(k, aVal)
+            Dim bVal As Decimal = 0D : basicMap.TryGetValue(k, bVal)
+            Dim lVal As Decimal = 0D : lateMap.TryGetValue(k, lVal)
+            Dim rVal As Decimal = 0D : rematicMap.TryGetValue(k, rVal)
+            lookup(k) = ((aVal + bVal + rVal) - lVal) / 12D
+        Next
+
+        Return lookup
+    End Function
 
     Friend Sub Lists_13Month(LV As ListView, Optional searchName As String = "", Optional range As DateTime = Nothing)
-
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"select BIOMETRIC_ID, EMP_STATUS, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME  
-                        from TBL_EMPLOYEE A 
-                        inner join PAYROLL_PAYOUT B on B.BIOMETRIC_ID = A.BIOMETRICID  where "
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(A.BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%') Group by FULLNAME, BIOMETRIC_ID, EMP_STATUS ORDER BY FULLNAME ASC "
+        Dim searchFilter As String = ""
+        If Not String.IsNullOrWhiteSpace(searchName) Then
+            Dim secured_str As String = DreadKnight(searchName.Trim())
+            Dim strWords As String() = secured_str.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+            For Each word As String In strWords
+                searchFilter &= $" AND (UPPER(A.BIOMETRICID) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.LASTNAME || ', ' || A.FIRSTNAME || " &
+                                $"CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || " &
+                                $"CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.COMPANY) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.BRANCHCODE) LIKE UPPER('%{word}%'))"
             Next
-
-        Else
-
-            mysql = $"select BIOMETRIC_ID, EMP_STATUS, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME  
-                        from TBL_EMPLOYEE A 
-                        inner join PAYROLL_PAYOUT B on B.BIOMETRIC_ID = A.BIOMETRICID 
-                        Group by FULLNAME, BIOMETRIC_ID, EMP_STATUS
-                        ORDER BY FULLNAME ASC "
-
         End If
 
+        ' 1. Isang flat scan lang para makuha lahat ng BIOMETRIC_ID na may payout history (kapalit ng mabagal na WHERE EXISTS)
+        Dim payoutBios As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Using dsBio As DataSet = LoadSQL("SELECT DISTINCT BIOMETRIC_ID FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID IS NOT NULL", "PAYROLL_PAYOUT")
+            If dsBio IsNot Nothing AndAlso dsBio.Tables.Count > 0 Then
+                For Each r As DataRow In dsBio.Tables(0).Rows
+                    payoutBios.Add(r("BIOMETRIC_ID").ToString().Trim())
+                Next
+            End If
+        End Using
+
+        ' 2. Flat bulk computation ng 13th Month totals para sa napiling range
+        Dim totalsLookup As Dictionary(Of String, Decimal) = Get13MonthLookup(range)
+
+        ' 3. Flat query sa TBL_EMPLOYEE (walang JOIN / walang EXISTS)
+        Dim mysql As String = $"SELECT 
+                    A.BIOMETRICID AS BIOMETRIC_ID,
+                    A.EMP_STATUS,
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME
+                FROM TBL_EMPLOYEE A
+                WHERE 1=1
+                {searchFilter}
+                ORDER BY FULLNAME ASC"
+
         Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-            LV.Items.Clear()
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                With dr
+            If ds Is Nothing OrElse ds.Tables.Count = 0 Then Exit Sub
 
-                    Dim TOTALS As Decimal = IIf(range = Nothing, Get13Month(.item("BIOMETRIC_ID")), Get13Month(.item("BIOMETRIC_ID"), range))
-                    Dim i As ListViewItem = LV.Items.Add(.Item("FULLNAME"))
-                    i.SubItems.Add(TOTALS.ToString("N")).Tag = .item("BIOMETRIC_ID")
+            Dim rows As DataRowCollection = ds.Tables(0).Rows
+            Dim items As New List(Of ListViewItem)(rows.Count)
 
-                    If IsDBNull(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf String.IsNullOrWhiteSpace(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf .Item("EMP_STATUS") = "INACTIVE" Then
-                        i.BackColor = Color.Wheat
-                    End If
-                End With
-                frmMainForm.AppProgressBar.Value += 1
+            For Each dr As DataRow In rows
+                Dim bioKey As String = dr("BIOMETRIC_ID").ToString().Trim()
+                If Not payoutBios.Contains(bioKey) Then Continue For
+
+                Dim TOTALS As Decimal = 0D
+                totalsLookup.TryGetValue(bioKey, TOTALS)
+
+                Dim i As New ListViewItem(dr("FULLNAME").ToString())
+                i.SubItems.Add(TOTALS.ToString("N")).Tag = dr("BIOMETRIC_ID")
+
+                If IsDBNull(dr("EMP_STATUS")) OrElse String.IsNullOrWhiteSpace(dr("EMP_STATUS").ToString()) OrElse dr("EMP_STATUS").ToString() = "INACTIVE" Then
+                    i.BackColor = Color.Wheat
+                End If
+
+                items.Add(i)
             Next
-            progressBarEnd()
+
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If items.Count > 0 Then LV.Items.AddRange(items.ToArray())
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
 
-    Friend Function Get13Month(bio_no As String, Optional paydatee As DateTime = Nothing)
 
-        Dim datee As DateTime = IIf(paydatee = Nothing, Date.Now, paydatee)
-        Dim December_April As DateTime = New DateTime(datee.AddYears(-1).Year, 12, 1)
-        Dim May_Nov As DateTime = New DateTime(datee.Year, 5, 1)
+    Friend Function Get13Month(bio_no As String, Optional paydatee As DateTime = Nothing) As Decimal
 
-        Dim starting_date, ending_date As String
+        Dim datee As DateTime = If(paydatee = Nothing, Date.Today, paydatee.Date)
+
+        Dim startDate As DateTime
+        Dim endDate As DateTime
+
         Dim startt As New DateTime(datee.Year, 5, 16)
-        Dim endd As New DateTime(datee.Year, 12, 15)
+        Dim endd As New DateTime(datee.Year, 12, 31)
 
         If (datee >= startt AndAlso datee <= endd) Then
-            starting_date = May_Nov.ToString("d")
-
-            Dim days As Integer = System.DateTime.DaysInMonth(May_Nov.Year, May_Nov.Month)
-            ending_date = May_Nov.AddMonths(6).AddDays(days).AddDays(-1).ToString("d")
+            ' DECEMBER 13TH MONTH CALCULATION: May 1 - Nov 30 (current year)
+            startDate = New DateTime(datee.Year, 5, 1)
+            endDate = New DateTime(datee.Year, 11, 30)
         Else
-            starting_date = December_April.ToString("d")
-
-            Dim days As Integer = System.DateTime.DaysInMonth(December_April.Year, December_April.Month)
-            ending_date = December_April.AddMonths(4).AddDays(days).AddDays(-1).ToString("d")
+            ' MAY MID-YEAR CALCULATION (Jan 1 - May 15): Dec 1 (previous year) - Apr 30 (current year)
+            startDate = New DateTime(datee.Year - 1, 12, 1)
+            endDate = New DateTime(datee.Year, 4, 30)
         End If
+
+        Dim starting_date As String = startDate.ToString("yyyy-MM-dd")
+        Dim ending_date As String = endDate.ToString("yyyy-MM-dd")
 
         Dim tOTAL_ECOLA As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC where BIO_NO = '{bio_no}' and CATEGORY = 'ECOLA' and PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
         Dim tOTAL_SIL As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC where BIO_NO = '{bio_no}' and CATEGORY like '%SIL' and PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
@@ -2180,11 +2151,144 @@ Module SelectFromDatabase
         Dim tOTAL_LATE_UT As Decimal = GetTotal("TOTAL_LATE_UT", $"PAYROLL_PAYOUT where  BIOMETRIC_ID = '{bio_no}' and PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
         Dim fromRematic As Decimal = 0
 
-        If paydatee = "5/15/2024" Then
-            fromRematic = GetData_Decimal("AMOUNT", $"PAYROLL_13MONTH where  BIO_NO = '{bio_no}' and PAYDATE = '5/15/2024'")     'TODO- ONLY IN PAYDATE 5/15/2024
+        If datee = New DateTime(2024, 5, 15) Then
+            fromRematic = GetData_Decimal("AMOUNT", $"PAYROLL_13MONTH where  BIO_NO = '{bio_no}' and PAYDATE = '5/15/2024'")
         End If
 
-        Dim TOTALS As Decimal = ((tOTAL_ECOLA + tOTAL_SIL + tOTAL_PI + tOTAL_BASIC + fromRematic) - tOTAL_LATE_UT) / 12
+        Dim TOTALS As Decimal = ((tOTAL_ECOLA + tOTAL_SIL + tOTAL_PI + tOTAL_BASIC + fromRematic) - tOTAL_LATE_UT) / 12D
+
+        Return TOTALS
+    End Function
+
+    Private Function DutyDateToPaydate(dutyDate As DateTime) As DateTime
+        Dim d As DateTime = dutyDate.Date
+        If d.Day <= 3 Then
+            Return New DateTime(d.Year, d.Month, 15)
+        ElseIf d.Day <= 18 Then
+            Return New DateTime(d.Year, d.Month, DateTime.DaysInMonth(d.Year, d.Month))
+        Else
+            Dim nextMonth As DateTime = New DateTime(d.Year, d.Month, 1).AddMonths(1)
+            Return New DateTime(nextMonth.Year, nextMonth.Month, 15)
+        End If
+    End Function
+
+    Friend Function Get13Month_SOA(bio_no As String) As Decimal
+        ' 1. Kunin ang huling payroll kung saan may actual Basic Pay siya
+        Dim lastBasicPaydate As DateTime = Nothing
+        Dim sqlLastPayout As String = $"SELECT MAX(PAYDATE) AS LAST_PAYDATE FROM PAYROLL_PAYOUT WHERE BIOMETRIC_ID = '{bio_no}' AND COALESCE(TOTAL_BASIC, 0) > 0"
+        Using dsPayout As DataSet = LoadSQL(sqlLastPayout, "PAYROLL_PAYOUT")
+            If dsPayout IsNot Nothing AndAlso dsPayout.Tables.Count > 0 AndAlso dsPayout.Tables(0).Rows.Count > 0 Then
+                Dim val As Object = dsPayout.Tables(0).Rows(0)("LAST_PAYDATE")
+                If Not IsDBNull(val) AndAlso val IsNot Nothing Then
+                    DateTime.TryParse(val.ToString(), lastBasicPaydate)
+                End If
+            End If
+        End Using
+
+        If lastBasicPaydate = Nothing Then Return 0D
+
+        ' 2. Kunin ang DATE_ENDED sa TBL_EMPLOYEE (o huling duty sa BIOMETRIC_DTR kung walang valid DATE_ENDED)
+        Dim dutyEndDate As DateTime = Nothing
+        Dim sqlEmp As String = $"SELECT DATE_ENDED, DATEHIRED FROM TBL_EMPLOYEE WHERE BIOMETRICID = '{bio_no}'"
+        Using dsEmp As DataSet = LoadSQL(sqlEmp, "TBL_EMPLOYEE")
+            If dsEmp IsNot Nothing AndAlso dsEmp.Tables.Count > 0 AndAlso dsEmp.Tables(0).Rows.Count > 0 Then
+                Dim r As DataRow = dsEmp.Tables(0).Rows(0)
+                Dim dEnded As DateTime = Nothing
+                Dim dHired As DateTime = Nothing
+                If Not IsDBNull(r("DATE_ENDED")) Then DateTime.TryParse(r("DATE_ENDED").ToString(), dEnded)
+                If Not IsDBNull(r("DATEHIRED")) Then DateTime.TryParse(r("DATEHIRED").ToString(), dHired)
+
+                If dEnded > New DateTime(2005, 1, 1) AndAlso (dHired = Nothing OrElse dEnded.Date >= dHired.Date) Then
+                    dutyEndDate = dEnded.Date
+                End If
+            End If
+        End Using
+
+        If dutyEndDate = Nothing Then
+            Dim sqlDtr As String = $"SELECT DATE_ONLY FROM BIOMETRIC_DTR WHERE BIO_ID = '{bio_no}' AND PAYDATE = '{lastBasicPaydate:yyyy-MM-dd}' AND (COALESCE(AM_IN, '') <> '' OR COALESCE(AM_OUT, '') <> '' OR COALESCE(PM_IN, '') <> '' OR COALESCE(PM_OUT, '') <> '')"
+            Using dsDtr As DataSet = LoadSQL(sqlDtr, "BIOMETRIC_DTR")
+                If dsDtr IsNot Nothing AndAlso dsDtr.Tables.Count > 0 Then
+                    For Each dr As DataRow In dsDtr.Tables(0).Rows
+                        Dim dOnly As DateTime
+                        If Not IsDBNull(dr("DATE_ONLY")) AndAlso DateTime.TryParse(dr("DATE_ONLY").ToString(), dOnly) Then
+                            If dOnly.Date > dutyEndDate Then dutyEndDate = dOnly.Date
+                        End If
+                    Next
+                End If
+            End Using
+        End If
+
+        ' 3. I-align ang endPaydate sa huling duty / basic pay cutoff
+        Dim endPaydate As DateTime = lastBasicPaydate.Date
+        If dutyEndDate <> Nothing Then
+            Dim cutoffFromDuty As DateTime = DutyDateToPaydate(dutyEndDate)
+            If cutoffFromDuty >= lastBasicPaydate.Date.AddDays(-35) AndAlso cutoffFromDuty < endPaydate Then
+                endPaydate = cutoffFromDuty
+            End If
+        End If
+
+        ' 4. Tukuyin ang tamang simula ng unpaid 13th month cycle
+        Dim y As Integer = endPaydate.Year
+        Dim m As Integer = endPaydate.Month
+        Dim startDate As DateTime
+        Dim endDate As DateTime = endPaydate
+
+        If m >= 5 AndAlso m <= 11 Then
+            ' Kung nabigyan na ng Dec 15 13th Month Pay sa taong ito, bayad na ang May 1 - Nov 30
+            Dim decReleased As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND TRANSAC_NAME = 'ALLOWANCE' AND UPPER(CATEGORY) = '13TH MONTH PAY' AND PAYDATE BETWEEN '{y}-12-01' AND '{y}-12-31'")
+            If decReleased > 0D Then Return 0D
+
+            If m = 5 AndAlso endPaydate.Day <= 15 Then
+                Dim mayReleased As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND TRANSAC_NAME = 'ALLOWANCE' AND UPPER(CATEGORY) = '13TH MONTH PAY' AND PAYDATE BETWEEN '{y}-05-01' AND '{y}-05-31'")
+                Dim prevCycleBasic As Decimal = GetTotal("TOTAL_BASIC", $"PAYROLL_PAYOUT WHERE BIOMETRIC_ID = '{bio_no}' AND PAYDATE BETWEEN '{y - 1}-12-01' AND '{y}-04-30'")
+                If mayReleased <= 0D AndAlso prevCycleBasic > 0D Then
+                    startDate = New DateTime(y - 1, 12, 1)
+                Else
+                    startDate = New DateTime(y, 5, 1)
+                End If
+            Else
+                ' DECEMBER 13TH MONTH CALCULATION (May 1 - Nov 30)
+                startDate = New DateTime(y, 5, 1)
+            End If
+
+        ElseIf m = 12 Then
+            Dim decReleased As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND TRANSAC_NAME = 'ALLOWANCE' AND UPPER(CATEGORY) = '13TH MONTH PAY' AND PAYDATE BETWEEN '{y}-12-01' AND '{y}-12-31'")
+            If decReleased > 0D Then
+                ' Nabigyan na noong Dec 15; yung December basic pay na lang ang natitira
+                startDate = New DateTime(y, 12, 1)
+            Else
+                ' Hindi nakasama sa Dec 15 release; kunin mula May 1 hanggang endPaydate
+                startDate = New DateTime(y, 5, 1)
+            End If
+
+        Else
+            ' Jan 1 - Apr 30
+            Dim mayReleased As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND TRANSAC_NAME = 'ALLOWANCE' AND UPPER(CATEGORY) = '13TH MONTH PAY' AND PAYDATE BETWEEN '{y}-05-01' AND '{y}-05-31'")
+            If mayReleased > 0D Then Return 0D
+
+            Dim prevDecReleased As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND TRANSAC_NAME = 'ALLOWANCE' AND UPPER(CATEGORY) = '13TH MONTH PAY' AND PAYDATE BETWEEN '{y - 1}-12-01' AND '{y - 1}-12-31'")
+            Dim prevMayNovBasic As Decimal = 0D
+            If prevDecReleased <= 0D AndAlso (y - 1) >= 2024 Then
+                prevMayNovBasic = GetTotal("TOTAL_BASIC", $"PAYROLL_PAYOUT WHERE BIOMETRIC_ID = '{bio_no}' AND PAYDATE BETWEEN '{y - 1}-05-01' AND '{y - 1}-11-30'")
+            End If
+
+            If prevDecReleased <= 0D AndAlso prevMayNovBasic > 0D Then
+                startDate = New DateTime(y - 1, 5, 1)
+            Else
+                startDate = New DateTime(y - 1, 12, 1)
+            End If
+        End If
+
+        Dim starting_date As String = startDate.ToString("yyyy-MM-dd")
+        Dim ending_date As String = endDate.ToString("yyyy-MM-dd")
+
+        Dim tOTAL_ECOLA As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND CATEGORY = 'ECOLA' AND PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
+        Dim tOTAL_SIL As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND CATEGORY LIKE '%SIL' AND PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
+        Dim tOTAL_PI As Decimal = GetTotal("AMOUNT", $"RECORDED_ALLOW_DEDUC WHERE BIO_NO = '{bio_no}' AND CATEGORY = 'PERFORMANCE INCENTIVES' AND PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
+        Dim tOTAL_BASIC As Decimal = GetTotal("TOTAL_BASIC", $"PAYROLL_PAYOUT WHERE BIOMETRIC_ID = '{bio_no}' AND PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
+        Dim tOTAL_LATE_UT As Decimal = GetTotal("TOTAL_LATE_UT", $"PAYROLL_PAYOUT WHERE BIOMETRIC_ID = '{bio_no}' AND PAYDATE BETWEEN '{starting_date}' AND '{ending_date}'")
+
+        Dim TOTALS As Decimal = ((tOTAL_ECOLA + tOTAL_SIL + tOTAL_PI + tOTAL_BASIC) - tOTAL_LATE_UT) / 12D
 
         Return TOTALS
     End Function
@@ -3877,104 +3981,83 @@ Module SelectFromDatabase
     End Sub
 
     Friend Sub Lists_SBU(LV As ListView, Optional searchName As String = "")
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = "select  COALESCE(sum(C.AMOUNT), 0) AS TOTALS, CREDIT, PRINCIPAL, B.AMOUNT, B.BIO_NO as bio, EMP_STATUS,  
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME  
-                            from TBL_EMPLOYEE A 
-                            inner join PAYROLL_SBU B on B.BIO_NO = A.BIOMETRICID 
-                            left join RECORDED_ALLOW_DEDUC C on C.BIO_NO = A.BIOMETRICID and C.CATEGORY = 'SBU' and PAYDATE <> '12/15/2021' WHERE ("
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(B.BIO_NO) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%')) AND 
-                        NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = A.COMPANY
-                                   AND UA.USERID = {userID})
-                        GROUP BY FULLNAME, CREDIT, PRINCIPAL,  B.AMOUNT, B.BIO_NO, EMP_STATUS
-                        ORDER BY FULLNAME ASC "
+        Dim searchFilter As String = ""
+        If Not String.IsNullOrWhiteSpace(searchName) Then
+            Dim secured_str As String = DreadKnight(searchName.Trim())
+            Dim strWords As String() = secured_str.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+            For Each word As String In strWords
+                searchFilter &= $" AND (UPPER(B.BIO_NO) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.LASTNAME || ', ' || A.FIRSTNAME || " &
+                                $"CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || " &
+                                $"CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.COMPANY) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(A.BRANCHCODE) LIKE UPPER('%{word}%'))"
             Next
-
-        Else
-            mysql = $"SELECT COALESCE(sum(C.AMOUNT), 0) AS TOTALS, CREDIT, PRINCIPAL, B.AMOUNT, B.BIO_NO as bio, EMP_STATUS, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME  
-                        from TBL_EMPLOYEE A 
-                        inner join PAYROLL_SBU B on B.BIO_NO = A.BIOMETRICID 
-                        left join RECORDED_ALLOW_DEDUC C on C.BIO_NO = A.BIOMETRICID and C.CATEGORY = 'SBU'  and PAYDATE <> '12/15/2021' 
-                        WHERE NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = A.COMPANY
-                                   AND UA.USERID = {userID})
-                        GROUP BY FULLNAME, CREDIT, PRINCIPAL,  B.AMOUNT, B.BIO_NO, EMP_STATUS
-                        ORDER BY FULLNAME ASC "
         End If
+
+        Dim mysql As String = $"SELECT 
+                    COALESCE(C.TOTALS, 0) AS TOTALS,
+                    B.CREDIT,
+                    B.PRINCIPAL,
+                    B.AMOUNT,
+                    B.BIO_NO AS bio,
+                    A.EMP_STATUS,
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME
+                FROM PAYROLL_SBU B
+                INNER JOIN TBL_EMPLOYEE A ON A.BIOMETRICID = B.BIO_NO
+                LEFT JOIN (
+                    SELECT BIO_NO, SUM(AMOUNT) AS TOTALS
+                    FROM RECORDED_ALLOW_DEDUC
+                    WHERE CATEGORY = 'SBU' AND PAYDATE <> '12/15/2021'
+                    GROUP BY BIO_NO
+                ) C ON C.BIO_NO = B.BIO_NO
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM USER_ACCESSIBILITY UA
+                    WHERE UA.COMPANY = A.COMPANY
+                      AND UA.USERID = {userID}
+                )
+                {searchFilter}
+                ORDER BY FULLNAME ASC"
 
         TestingScript_String(mysql)
 
         Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-            LV.Items.Clear()
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                With dr
+            If ds Is Nothing OrElse ds.Tables.Count = 0 Then Exit Sub
 
-                    Dim credit As Decimal = 0
-                    Dim totalCredit As Decimal = 0
-                    Dim principal As Decimal = 0
-                    Dim balance As Decimal = 0
+            Dim rows As DataRowCollection = ds.Tables(0).Rows
+            Dim items As New List(Of ListViewItem)(rows.Count)
 
-                    credit = IIf(IsDBNull(.Item("CREDIT")), 0, .Item("CREDIT"))
-                    totalCredit = credit + CDbl(.Item("TOTALS"))
-                    principal = IIf(IsDBNull(.Item("PRINCIPAL")), 0, .Item("PRINCIPAL"))
-                    balance = principal - totalCredit
+            For Each dr As DataRow In rows
+                Dim credit As Decimal = If(IsDBNull(dr("CREDIT")), 0D, CDec(dr("CREDIT")))
+                Dim totalCredit As Decimal = credit + CDec(dr("TOTALS"))
+                Dim principal As Decimal = If(IsDBNull(dr("PRINCIPAL")), 0D, CDec(dr("PRINCIPAL")))
+                Dim balance As Decimal = principal - totalCredit
 
-                    Dim i As ListViewItem = LV.Items.Add(.Item("FULLNAME"))
-                    i.SubItems.Add(FormatNumber(.Item("AMOUNT")))
-                    i.SubItems.Add(IIf(IsDBNull(.Item("PRINCIPAL")), "", FormatNumber(.Item("PRINCIPAL"))))
-                    i.SubItems.Add(FormatNumber(totalCredit))
-                    i.SubItems.Add(FormatNumber(balance)).Tag = .item("bio")
+                Dim i As New ListViewItem(dr("FULLNAME").ToString())
+                i.SubItems.Add(If(IsDBNull(dr("AMOUNT")), "0.00", FormatNumber(dr("AMOUNT"))))
+                i.SubItems.Add(If(IsDBNull(dr("PRINCIPAL")), "", FormatNumber(dr("PRINCIPAL"))))
+                i.SubItems.Add(FormatNumber(totalCredit))
+                i.SubItems.Add(FormatNumber(balance)).Tag = dr("bio")
 
-                    If IsDBNull(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf String.IsNullOrWhiteSpace(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf .Item("EMP_STATUS") = "INACTIVE" Then
-                        i.BackColor = Color.Wheat
-                    End If
-                End With
-                frmMainForm.AppProgressBar.Value += 1
+                If IsDBNull(dr("EMP_STATUS")) OrElse String.IsNullOrWhiteSpace(dr("EMP_STATUS").ToString()) OrElse dr("EMP_STATUS").ToString() = "INACTIVE" Then
+                    i.BackColor = Color.Wheat
+                End If
+
+                items.Add(i)
             Next
-            progressBarEnd()
+
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If items.Count > 0 Then
+                    LV.Items.AddRange(items.ToArray())
+                End If
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
 
@@ -4042,7 +4125,7 @@ Module SelectFromDatabase
             End If
 
             '13TH MONTH
-            remaining13thMonth = Get13Month(bioNo)
+            remaining13thMonth = Get13Month_SOA(bioNo)
             totalClaims += remaining13thMonth
             dt.Rows.Add($"13th Month Pay", remaining13thMonth.ToString("N"), "DEBIT")
 

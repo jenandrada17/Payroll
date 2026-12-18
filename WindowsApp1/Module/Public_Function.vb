@@ -33,9 +33,8 @@ Module Public_Function
                 frm.MdiParent = frmMainForm
                 frmMainForm.pNavigate.Controls.Add(frm)
                 frmMainForm.pNavigate.Tag = frm
-
-                frm.Show()
                 frm.Dock = DockStyle.Fill
+                frm.Show()
                 frm.BringToFront()
             Else
                 instForm.BringToFront()
