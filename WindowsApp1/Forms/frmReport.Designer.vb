@@ -38,6 +38,8 @@ Partial Class frmReport
         Me.PG_RealtyBindingSource = New System.Windows.Forms.BindingSource(Me.components)
         Me.RemittanceBindingSource = New System.Windows.Forms.BindingSource(Me.components)
         Me.PerformanceIncentivesBindingSource = New System.Windows.Forms.BindingSource(Me.components)
+        Me.EmployeeRateBindingSource = New System.Windows.Forms.BindingSource(Me.components)
+        Me.reports = New WindowsApp1.reports()
         Me.Reports_Tab = New System.Windows.Forms.TabControl()
         Me.TabPage1 = New System.Windows.Forms.TabPage()
         Me.Label31 = New System.Windows.Forms.Label()
@@ -130,6 +132,8 @@ Partial Class frmReport
         Me.Label38 = New System.Windows.Forms.Label()
         Me.CostPaydate_Combo = New System.Windows.Forms.ComboBox()
         Me.tabDeduction = New System.Windows.Forms.TabPage()
+        Me.Label57 = New System.Windows.Forms.Label()
+        Me.cbDeductionStatus = New System.Windows.Forms.ComboBox()
         Me.btnDeductionList = New System.Windows.Forms.Button()
         Me.Label52 = New System.Windows.Forms.Label()
         Me.CompanyDeduct_CB = New System.Windows.Forms.ComboBox()
@@ -208,14 +212,18 @@ Partial Class frmReport
         Me.cbDateEffectivity = New System.Windows.Forms.ComboBox()
         Me.Label1 = New System.Windows.Forms.Label()
         Me.Close_LBL = New System.Windows.Forms.Label()
-        Me.EmployeeRateBindingSource = New System.Windows.Forms.BindingSource(Me.components)
-        Me.reports = New WindowsApp1.reports()
         Me.Reports1 = New WindowsApp1.reports()
-        Me.Label57 = New System.Windows.Forms.Label()
-        Me.cbDeductionStatus = New System.Windows.Forms.ComboBox()
+        Me.tabPayoutAdditional = New System.Windows.Forms.TabPage()
+        Me.Label58 = New System.Windows.Forms.Label()
+        Me.cbPayoutAdd_Category = New System.Windows.Forms.ComboBox()
+        Me.rptPayoutAdditional = New Microsoft.Reporting.WinForms.ReportViewer()
+        Me.Label59 = New System.Windows.Forms.Label()
+        Me.cbPayoutAdd_Paydate = New System.Windows.Forms.ComboBox()
         CType(Me.PG_RealtyBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.RemittanceBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PerformanceIncentivesBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.EmployeeRateBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.reports, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.Reports_Tab.SuspendLayout()
         Me.TabPage1.SuspendLayout()
         Me.TabPage3.SuspendLayout()
@@ -234,10 +242,19 @@ Partial Class frmReport
         Me.TabPage12.SuspendLayout()
         Me.TabPage8.SuspendLayout()
         Me.tabReassignment.SuspendLayout()
-        CType(Me.EmployeeRateBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
-        CType(Me.reports, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.Reports1, System.ComponentModel.ISupportInitialize).BeginInit()
+        Me.tabPayoutAdditional.SuspendLayout()
         Me.SuspendLayout()
+        '
+        'EmployeeRateBindingSource
+        '
+        Me.EmployeeRateBindingSource.DataMember = "EmployeeRate"
+        Me.EmployeeRateBindingSource.DataSource = Me.reports
+        '
+        'reports
+        '
+        Me.reports.DataSetName = "reports"
+        Me.reports.SchemaSerializationMode = System.Data.SchemaSerializationMode.IncludeSchema
         '
         'Reports_Tab
         '
@@ -255,6 +272,7 @@ Partial Class frmReport
         Me.Reports_Tab.Controls.Add(Me.TabPage12)
         Me.Reports_Tab.Controls.Add(Me.TabPage8)
         Me.Reports_Tab.Controls.Add(Me.tabReassignment)
+        Me.Reports_Tab.Controls.Add(Me.tabPayoutAdditional)
         Me.Reports_Tab.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.Reports_Tab.Location = New System.Drawing.Point(5, 30)
         Me.Reports_Tab.Name = "Reports_Tab"
@@ -1246,6 +1264,27 @@ Partial Class frmReport
         Me.tabDeduction.Text = "     Deduction History     "
         Me.tabDeduction.UseVisualStyleBackColor = True
         '
+        'Label57
+        '
+        Me.Label57.AutoSize = True
+        Me.Label57.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label57.Location = New System.Drawing.Point(802, 31)
+        Me.Label57.Name = "Label57"
+        Me.Label57.Size = New System.Drawing.Size(51, 25)
+        Me.Label57.TabIndex = 140
+        Me.Label57.Text = "Status"
+        '
+        'cbDeductionStatus
+        '
+        Me.cbDeductionStatus.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cbDeductionStatus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cbDeductionStatus.FormattingEnabled = True
+        Me.cbDeductionStatus.Items.AddRange(New Object() {"ALL", "ACTIVE"})
+        Me.cbDeductionStatus.Location = New System.Drawing.Point(859, 27)
+        Me.cbDeductionStatus.Name = "cbDeductionStatus"
+        Me.cbDeductionStatus.Size = New System.Drawing.Size(104, 33)
+        Me.cbDeductionStatus.TabIndex = 139
+        '
         'btnDeductionList
         '
         Me.btnDeductionList.BackColor = System.Drawing.Color.LightGray
@@ -1967,7 +2006,7 @@ Partial Class frmReport
         Me.tabReassignment.Padding = New System.Windows.Forms.Padding(3)
         Me.tabReassignment.Size = New System.Drawing.Size(1151, 596)
         Me.tabReassignment.TabIndex = 15
-        Me.tabReassignment.Text = "Reassignment/Appointment"
+        Me.tabReassignment.Text = "     Reassignment/Appointment     "
         Me.tabReassignment.UseVisualStyleBackColor = True
         '
         'Label55
@@ -2058,41 +2097,74 @@ Partial Class frmReport
         Me.Close_LBL.TabIndex = 75
         Me.Close_LBL.Text = "Close"
         '
-        'EmployeeRateBindingSource
-        '
-        Me.EmployeeRateBindingSource.DataMember = "EmployeeRate"
-        Me.EmployeeRateBindingSource.DataSource = Me.reports
-        '
-        'reports
-        '
-        Me.reports.DataSetName = "reports"
-        Me.reports.SchemaSerializationMode = System.Data.SchemaSerializationMode.IncludeSchema
-        '
         'Reports1
         '
         Me.Reports1.DataSetName = "reports"
         Me.Reports1.SchemaSerializationMode = System.Data.SchemaSerializationMode.IncludeSchema
         '
-        'Label57
+        'tabPayoutAdditional
         '
-        Me.Label57.AutoSize = True
-        Me.Label57.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Label57.Location = New System.Drawing.Point(802, 31)
-        Me.Label57.Name = "Label57"
-        Me.Label57.Size = New System.Drawing.Size(51, 25)
-        Me.Label57.TabIndex = 140
-        Me.Label57.Text = "Status"
+        Me.tabPayoutAdditional.Controls.Add(Me.Label58)
+        Me.tabPayoutAdditional.Controls.Add(Me.cbPayoutAdd_Category)
+        Me.tabPayoutAdditional.Controls.Add(Me.rptPayoutAdditional)
+        Me.tabPayoutAdditional.Controls.Add(Me.Label59)
+        Me.tabPayoutAdditional.Controls.Add(Me.cbPayoutAdd_Paydate)
+        Me.tabPayoutAdditional.Location = New System.Drawing.Point(4, 36)
+        Me.tabPayoutAdditional.Name = "tabPayoutAdditional"
+        Me.tabPayoutAdditional.Padding = New System.Windows.Forms.Padding(3)
+        Me.tabPayoutAdditional.Size = New System.Drawing.Size(1151, 596)
+        Me.tabPayoutAdditional.TabIndex = 16
+        Me.tabPayoutAdditional.Text = "     Payout Additional     "
+        Me.tabPayoutAdditional.UseVisualStyleBackColor = True
         '
-        'cbDeductionStatus
+        'Label58
         '
-        Me.cbDeductionStatus.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cbDeductionStatus.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.cbDeductionStatus.FormattingEnabled = True
-        Me.cbDeductionStatus.Items.AddRange(New Object() {"ALL", "ACTIVE"})
-        Me.cbDeductionStatus.Location = New System.Drawing.Point(859, 27)
-        Me.cbDeductionStatus.Name = "cbDeductionStatus"
-        Me.cbDeductionStatus.Size = New System.Drawing.Size(104, 33)
-        Me.cbDeductionStatus.TabIndex = 139
+        Me.Label58.AutoSize = True
+        Me.Label58.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label58.Location = New System.Drawing.Point(298, 17)
+        Me.Label58.Name = "Label58"
+        Me.Label58.Size = New System.Drawing.Size(67, 25)
+        Me.Label58.TabIndex = 144
+        Me.Label58.Text = "Category"
+        '
+        'cbPayoutAdd_Category
+        '
+        Me.cbPayoutAdd_Category.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cbPayoutAdd_Category.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cbPayoutAdd_Category.FormattingEnabled = True
+        Me.cbPayoutAdd_Category.Location = New System.Drawing.Point(378, 14)
+        Me.cbPayoutAdd_Category.Name = "cbPayoutAdd_Category"
+        Me.cbPayoutAdd_Category.Size = New System.Drawing.Size(207, 33)
+        Me.cbPayoutAdd_Category.TabIndex = 143
+        '
+        'rptPayoutAdditional
+        '
+        Me.rptPayoutAdditional.LocalReport.ReportEmbeddedResource = "WindowsApp1.rpt_Reassignment.rdlc"
+        Me.rptPayoutAdditional.Location = New System.Drawing.Point(4, 64)
+        Me.rptPayoutAdditional.Name = "rptPayoutAdditional"
+        Me.rptPayoutAdditional.ServerReport.BearerToken = Nothing
+        Me.rptPayoutAdditional.Size = New System.Drawing.Size(1142, 520)
+        Me.rptPayoutAdditional.TabIndex = 142
+        '
+        'Label59
+        '
+        Me.Label59.AutoSize = True
+        Me.Label59.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label59.Location = New System.Drawing.Point(8, 18)
+        Me.Label59.Name = "Label59"
+        Me.Label59.Size = New System.Drawing.Size(61, 25)
+        Me.Label59.TabIndex = 141
+        Me.Label59.Text = "Paydate"
+        '
+        'cbPayoutAdd_Paydate
+        '
+        Me.cbPayoutAdd_Paydate.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cbPayoutAdd_Paydate.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cbPayoutAdd_Paydate.FormattingEnabled = True
+        Me.cbPayoutAdd_Paydate.Location = New System.Drawing.Point(86, 14)
+        Me.cbPayoutAdd_Paydate.Name = "cbPayoutAdd_Paydate"
+        Me.cbPayoutAdd_Paydate.Size = New System.Drawing.Size(144, 33)
+        Me.cbPayoutAdd_Paydate.TabIndex = 140
         '
         'frmReport
         '
@@ -2108,6 +2180,8 @@ Partial Class frmReport
         CType(Me.PG_RealtyBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.RemittanceBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.PerformanceIncentivesBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.EmployeeRateBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.reports, System.ComponentModel.ISupportInitialize).EndInit()
         Me.Reports_Tab.ResumeLayout(False)
         Me.TabPage1.ResumeLayout(False)
         Me.TabPage1.PerformLayout()
@@ -2142,9 +2216,9 @@ Partial Class frmReport
         Me.TabPage8.PerformLayout()
         Me.tabReassignment.ResumeLayout(False)
         Me.tabReassignment.PerformLayout()
-        CType(Me.EmployeeRateBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
-        CType(Me.reports, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.Reports1, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.tabPayoutAdditional.ResumeLayout(False)
+        Me.tabPayoutAdditional.PerformLayout()
         Me.ResumeLayout(False)
         Me.PerformLayout()
 
@@ -2328,4 +2402,10 @@ Partial Class frmReport
     Friend WithEvents btnListOfAllowance As Button
     Friend WithEvents Label57 As Label
     Friend WithEvents cbDeductionStatus As ComboBox
+    Friend WithEvents tabPayoutAdditional As TabPage
+    Friend WithEvents Label58 As Label
+    Friend WithEvents cbPayoutAdd_Category As ComboBox
+    Friend WithEvents rptPayoutAdditional As Microsoft.Reporting.WinForms.ReportViewer
+    Friend WithEvents Label59 As Label
+    Friend WithEvents cbPayoutAdd_Paydate As ComboBox
 End Class

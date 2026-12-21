@@ -49,15 +49,6 @@ Partial Class frmSettings
         Me.Rate_EmpSelect_BTN = New System.Windows.Forms.Button()
         Me.Rate_EmpSave_BTN = New System.Windows.Forms.Button()
         Me.Rate_EmpAmount_TXT = New System.Windows.Forms.TextBox()
-        Me.GroupBox3 = New System.Windows.Forms.GroupBox()
-        Me.CityClear_BTN = New System.Windows.Forms.Button()
-        Me.Label41 = New System.Windows.Forms.Label()
-        Me.Label19 = New System.Windows.Forms.Label()
-        Me.Ecola_TXT = New System.Windows.Forms.TextBox()
-        Me.Label11 = New System.Windows.Forms.Label()
-        Me.Rate_Branch_BTN = New System.Windows.Forms.Button()
-        Me.Rate_City_ComboB = New System.Windows.Forms.ComboBox()
-        Me.Rate_CityAmount_TXT = New System.Windows.Forms.TextBox()
         Me.Holiday_Tab = New System.Windows.Forms.TabPage()
         Me.GroupBox2 = New System.Windows.Forms.GroupBox()
         Me.SpecialRate_TXT = New System.Windows.Forms.TextBox()
@@ -81,7 +72,13 @@ Partial Class frmSettings
         Me.ColumnHeader4 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
         Me.ColumnHeader5 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
         Me.ColumnHeader6 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
+        Me.ColumnHeader7 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
         Me.GroupBox6 = New System.Windows.Forms.GroupBox()
+        Me.btnMRCClear = New System.Windows.Forms.Button()
+        Me.Label18 = New System.Windows.Forms.Label()
+        Me.txtMRCEcola = New System.Windows.Forms.TextBox()
+        Me.Label17 = New System.Windows.Forms.Label()
+        Me.cboMRCRegion = New System.Windows.Forms.ComboBox()
         Me.dtpMRCStartingDate = New System.Windows.Forms.DateTimePicker()
         Me.Label16 = New System.Windows.Forms.Label()
         Me.dtpMRCPaydate = New System.Windows.Forms.DateTimePicker()
@@ -136,6 +133,8 @@ Partial Class frmSettings
         Me.Label26 = New System.Windows.Forms.Label()
         Me.Email_Save_BTN = New System.Windows.Forms.Button()
         Me.TabPage3 = New System.Windows.Forms.TabPage()
+        Me.Label20 = New System.Windows.Forms.Label()
+        Me.cboBranchRegion = New System.Windows.Forms.ComboBox()
         Me.Label43 = New System.Windows.Forms.Label()
         Me.Address_Combo = New System.Windows.Forms.ComboBox()
         Me.Label42 = New System.Windows.Forms.Label()
@@ -155,6 +154,7 @@ Partial Class frmSettings
         Me.ColumnHeader28 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
         Me.ColumnHeader29 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
         Me.ColumnHeader30 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
+        Me.ColumnHeader8 = CType(New System.Windows.Forms.ColumnHeader(), System.Windows.Forms.ColumnHeader)
         Me.SaveCity_BTN = New System.Windows.Forms.Button()
         Me.Label1 = New System.Windows.Forms.Label()
         Me.Holiday_Remove = New System.Windows.Forms.ContextMenuStrip(Me.components)
@@ -163,7 +163,6 @@ Partial Class frmSettings
         Me.Settings_Tab.SuspendLayout()
         Me.TabPage5.SuspendLayout()
         Me.GroupBox5.SuspendLayout()
-        Me.GroupBox3.SuspendLayout()
         Me.Holiday_Tab.SuspendLayout()
         Me.GroupBox2.SuspendLayout()
         Me.GroupBox1.SuspendLayout()
@@ -211,7 +210,6 @@ Partial Class frmSettings
         Me.TabPage5.Controls.Add(Me.Rate_Search_TXT)
         Me.TabPage5.Controls.Add(Me.Rate_Search_BTN)
         Me.TabPage5.Controls.Add(Me.GroupBox5)
-        Me.TabPage5.Controls.Add(Me.GroupBox3)
         Me.TabPage5.Location = New System.Drawing.Point(4, 38)
         Me.TabPage5.Name = "TabPage5"
         Me.TabPage5.Padding = New System.Windows.Forms.Padding(3)
@@ -294,7 +292,7 @@ Partial Class frmSettings
         Me.GroupBox5.Controls.Add(Me.Rate_EmpSave_BTN)
         Me.GroupBox5.Controls.Add(Me.Rate_EmpAmount_TXT)
         Me.GroupBox5.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.GroupBox5.Location = New System.Drawing.Point(13, 242)
+        Me.GroupBox5.Location = New System.Drawing.Point(17, 25)
         Me.GroupBox5.Name = "GroupBox5"
         Me.GroupBox5.Size = New System.Drawing.Size(486, 262)
         Me.GroupBox5.TabIndex = 87
@@ -450,104 +448,6 @@ Partial Class frmSettings
         Me.Rate_EmpAmount_TXT.ReadOnly = True
         Me.Rate_EmpAmount_TXT.Size = New System.Drawing.Size(230, 33)
         Me.Rate_EmpAmount_TXT.TabIndex = 17
-        '
-        'GroupBox3
-        '
-        Me.GroupBox3.Controls.Add(Me.CityClear_BTN)
-        Me.GroupBox3.Controls.Add(Me.Label41)
-        Me.GroupBox3.Controls.Add(Me.Label19)
-        Me.GroupBox3.Controls.Add(Me.Ecola_TXT)
-        Me.GroupBox3.Controls.Add(Me.Label11)
-        Me.GroupBox3.Controls.Add(Me.Rate_Branch_BTN)
-        Me.GroupBox3.Controls.Add(Me.Rate_City_ComboB)
-        Me.GroupBox3.Controls.Add(Me.Rate_CityAmount_TXT)
-        Me.GroupBox3.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.GroupBox3.Location = New System.Drawing.Point(13, 31)
-        Me.GroupBox3.Name = "GroupBox3"
-        Me.GroupBox3.Size = New System.Drawing.Size(486, 170)
-        Me.GroupBox3.TabIndex = 10
-        Me.GroupBox3.TabStop = False
-        Me.GroupBox3.Text = "Mimimum Rate (Refer to CITY-BRANCH for the list of branches per city)"
-        '
-        'CityClear_BTN
-        '
-        Me.CityClear_BTN.BackColor = System.Drawing.Color.PeachPuff
-        Me.CityClear_BTN.FlatStyle = System.Windows.Forms.FlatStyle.Flat
-        Me.CityClear_BTN.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.CityClear_BTN.Location = New System.Drawing.Point(418, 68)
-        Me.CityClear_BTN.Name = "CityClear_BTN"
-        Me.CityClear_BTN.Size = New System.Drawing.Size(57, 36)
-        Me.CityClear_BTN.TabIndex = 12
-        Me.CityClear_BTN.Text = "Clear"
-        Me.CityClear_BTN.UseVisualStyleBackColor = False
-        '
-        'Label41
-        '
-        Me.Label41.AutoSize = True
-        Me.Label41.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Label41.Location = New System.Drawing.Point(7, 53)
-        Me.Label41.Name = "Label41"
-        Me.Label41.Size = New System.Drawing.Size(31, 22)
-        Me.Label41.TabIndex = 98
-        Me.Label41.Text = "City"
-        '
-        'Label19
-        '
-        Me.Label19.AutoSize = True
-        Me.Label19.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Label19.Location = New System.Drawing.Point(7, 130)
-        Me.Label19.Name = "Label19"
-        Me.Label19.Size = New System.Drawing.Size(48, 22)
-        Me.Label19.TabIndex = 97
-        Me.Label19.Text = "ECOLA"
-        '
-        'Ecola_TXT
-        '
-        Me.Ecola_TXT.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Ecola_TXT.Location = New System.Drawing.Point(116, 125)
-        Me.Ecola_TXT.Name = "Ecola_TXT"
-        Me.Ecola_TXT.Size = New System.Drawing.Size(146, 33)
-        Me.Ecola_TXT.TabIndex = 10
-        '
-        'Label11
-        '
-        Me.Label11.AutoSize = True
-        Me.Label11.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Label11.Location = New System.Drawing.Point(7, 91)
-        Me.Label11.Name = "Label11"
-        Me.Label11.Size = New System.Drawing.Size(35, 22)
-        Me.Label11.TabIndex = 95
-        Me.Label11.Text = "Rate"
-        '
-        'Rate_Branch_BTN
-        '
-        Me.Rate_Branch_BTN.BackColor = System.Drawing.Color.DarkSalmon
-        Me.Rate_Branch_BTN.FlatStyle = System.Windows.Forms.FlatStyle.Flat
-        Me.Rate_Branch_BTN.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Rate_Branch_BTN.Location = New System.Drawing.Point(418, 123)
-        Me.Rate_Branch_BTN.Name = "Rate_Branch_BTN"
-        Me.Rate_Branch_BTN.Size = New System.Drawing.Size(57, 34)
-        Me.Rate_Branch_BTN.TabIndex = 11
-        Me.Rate_Branch_BTN.Text = "Save"
-        Me.Rate_Branch_BTN.UseVisualStyleBackColor = False
-        '
-        'Rate_City_ComboB
-        '
-        Me.Rate_City_ComboB.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Rate_City_ComboB.FormattingEnabled = True
-        Me.Rate_City_ComboB.Location = New System.Drawing.Point(116, 50)
-        Me.Rate_City_ComboB.Name = "Rate_City_ComboB"
-        Me.Rate_City_ComboB.Size = New System.Drawing.Size(205, 30)
-        Me.Rate_City_ComboB.TabIndex = 8
-        Me.Rate_City_ComboB.Text = "   Select"
-        '
-        'Rate_CityAmount_TXT
-        '
-        Me.Rate_CityAmount_TXT.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Rate_CityAmount_TXT.Location = New System.Drawing.Point(116, 86)
-        Me.Rate_CityAmount_TXT.Name = "Rate_CityAmount_TXT"
-        Me.Rate_CityAmount_TXT.Size = New System.Drawing.Size(146, 33)
-        Me.Rate_CityAmount_TXT.TabIndex = 9
         '
         'Holiday_Tab
         '
@@ -765,7 +665,7 @@ Partial Class frmSettings
         Me.MRC_list.Anchor = CType((((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Bottom) _
             Or System.Windows.Forms.AnchorStyles.Left) _
             Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.MRC_list.Columns.AddRange(New System.Windows.Forms.ColumnHeader() {Me.ColumnHeader4, Me.ColumnHeader5, Me.ColumnHeader6})
+        Me.MRC_list.Columns.AddRange(New System.Windows.Forms.ColumnHeader() {Me.ColumnHeader4, Me.ColumnHeader5, Me.ColumnHeader6, Me.ColumnHeader7})
         Me.MRC_list.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.MRC_list.FullRowSelect = True
         Me.MRC_list.GridLines = True
@@ -773,7 +673,7 @@ Partial Class frmSettings
         Me.MRC_list.Location = New System.Drawing.Point(523, 21)
         Me.MRC_list.MultiSelect = False
         Me.MRC_list.Name = "MRC_list"
-        Me.MRC_list.Size = New System.Drawing.Size(618, 551)
+        Me.MRC_list.Size = New System.Drawing.Size(624, 551)
         Me.MRC_list.TabIndex = 26
         Me.MRC_list.UseCompatibleStateImageBehavior = False
         Me.MRC_list.View = System.Windows.Forms.View.Details
@@ -781,20 +681,30 @@ Partial Class frmSettings
         'ColumnHeader4
         '
         Me.ColumnHeader4.Text = "Paydate"
-        Me.ColumnHeader4.Width = 200
+        Me.ColumnHeader4.Width = 150
         '
         'ColumnHeader5
         '
         Me.ColumnHeader5.Text = "Starting Date"
-        Me.ColumnHeader5.Width = 200
+        Me.ColumnHeader5.Width = 150
         '
         'ColumnHeader6
         '
         Me.ColumnHeader6.Text = "Rate"
-        Me.ColumnHeader6.Width = 200
+        Me.ColumnHeader6.Width = 150
+        '
+        'ColumnHeader7
+        '
+        Me.ColumnHeader7.Text = "Region"
+        Me.ColumnHeader7.Width = 150
         '
         'GroupBox6
         '
+        Me.GroupBox6.Controls.Add(Me.btnMRCClear)
+        Me.GroupBox6.Controls.Add(Me.Label18)
+        Me.GroupBox6.Controls.Add(Me.txtMRCEcola)
+        Me.GroupBox6.Controls.Add(Me.Label17)
+        Me.GroupBox6.Controls.Add(Me.cboMRCRegion)
         Me.GroupBox6.Controls.Add(Me.dtpMRCStartingDate)
         Me.GroupBox6.Controls.Add(Me.Label16)
         Me.GroupBox6.Controls.Add(Me.dtpMRCPaydate)
@@ -805,10 +715,60 @@ Partial Class frmSettings
         Me.GroupBox6.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.GroupBox6.Location = New System.Drawing.Point(19, 21)
         Me.GroupBox6.Name = "GroupBox6"
-        Me.GroupBox6.Size = New System.Drawing.Size(458, 302)
+        Me.GroupBox6.Size = New System.Drawing.Size(458, 458)
         Me.GroupBox6.TabIndex = 1
         Me.GroupBox6.TabStop = False
         Me.GroupBox6.Text = "Information"
+        '
+        'btnMRCClear
+        '
+        Me.btnMRCClear.BackColor = System.Drawing.Color.PeachPuff
+        Me.btnMRCClear.FlatStyle = System.Windows.Forms.FlatStyle.Flat
+        Me.btnMRCClear.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.btnMRCClear.Location = New System.Drawing.Point(131, 388)
+        Me.btnMRCClear.Name = "btnMRCClear"
+        Me.btnMRCClear.Size = New System.Drawing.Size(99, 37)
+        Me.btnMRCClear.TabIndex = 111
+        Me.btnMRCClear.Text = "Clear"
+        Me.btnMRCClear.UseVisualStyleBackColor = False
+        '
+        'Label18
+        '
+        Me.Label18.AutoSize = True
+        Me.Label18.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label18.Location = New System.Drawing.Point(16, 286)
+        Me.Label18.Name = "Label18"
+        Me.Label18.Size = New System.Drawing.Size(48, 22)
+        Me.Label18.TabIndex = 110
+        Me.Label18.Text = "ECOLA"
+        '
+        'txtMRCEcola
+        '
+        Me.txtMRCEcola.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.txtMRCEcola.Location = New System.Drawing.Point(131, 281)
+        Me.txtMRCEcola.Name = "txtMRCEcola"
+        Me.txtMRCEcola.Size = New System.Drawing.Size(274, 33)
+        Me.txtMRCEcola.TabIndex = 109
+        '
+        'Label17
+        '
+        Me.Label17.AutoSize = True
+        Me.Label17.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label17.Location = New System.Drawing.Point(15, 227)
+        Me.Label17.Name = "Label17"
+        Me.Label17.Size = New System.Drawing.Size(54, 25)
+        Me.Label17.TabIndex = 108
+        Me.Label17.Text = "Region"
+        '
+        'cboMRCRegion
+        '
+        Me.cboMRCRegion.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cboMRCRegion.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cboMRCRegion.FormattingEnabled = True
+        Me.cboMRCRegion.Location = New System.Drawing.Point(131, 224)
+        Me.cboMRCRegion.Name = "cboMRCRegion"
+        Me.cboMRCRegion.Size = New System.Drawing.Size(274, 33)
+        Me.cboMRCRegion.TabIndex = 107
         '
         'dtpMRCStartingDate
         '
@@ -857,7 +817,7 @@ Partial Class frmSettings
         Me.btnMRateChangeSave.BackColor = System.Drawing.Color.DarkSalmon
         Me.btnMRateChangeSave.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnMRateChangeSave.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.btnMRateChangeSave.Location = New System.Drawing.Point(203, 246)
+        Me.btnMRateChangeSave.Location = New System.Drawing.Point(306, 388)
         Me.btnMRateChangeSave.Name = "btnMRateChangeSave"
         Me.btnMRateChangeSave.Size = New System.Drawing.Size(99, 37)
         Me.btnMRateChangeSave.TabIndex = 28
@@ -1358,6 +1318,8 @@ Partial Class frmSettings
         '
         'TabPage3
         '
+        Me.TabPage3.Controls.Add(Me.Label20)
+        Me.TabPage3.Controls.Add(Me.cboBranchRegion)
         Me.TabPage3.Controls.Add(Me.Label43)
         Me.TabPage3.Controls.Add(Me.Address_Combo)
         Me.TabPage3.Controls.Add(Me.Label42)
@@ -1379,6 +1341,26 @@ Partial Class frmSettings
         Me.TabPage3.TabIndex = 10
         Me.TabPage3.Text = "     City-Branch     "
         Me.TabPage3.UseVisualStyleBackColor = True
+        '
+        'Label20
+        '
+        Me.Label20.AutoSize = True
+        Me.Label20.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.Label20.Location = New System.Drawing.Point(16, 337)
+        Me.Label20.Name = "Label20"
+        Me.Label20.Size = New System.Drawing.Size(54, 25)
+        Me.Label20.TabIndex = 116
+        Me.Label20.Text = "Region"
+        '
+        'cboBranchRegion
+        '
+        Me.cboBranchRegion.Font = New System.Drawing.Font("Dubai", 11.25!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.cboBranchRegion.FormattingEnabled = True
+        Me.cboBranchRegion.Items.AddRange(New Object() {"", "JR PHOTO", "DAVAO PERFECT", "GENSAN PERFECT"})
+        Me.cboBranchRegion.Location = New System.Drawing.Point(124, 336)
+        Me.cboBranchRegion.Name = "cboBranchRegion"
+        Me.cboBranchRegion.Size = New System.Drawing.Size(263, 33)
+        Me.cboBranchRegion.TabIndex = 115
         '
         'Label43
         '
@@ -1425,7 +1407,7 @@ Partial Class frmSettings
         Me.ClearCity_BTN.BackColor = System.Drawing.Color.PeachPuff
         Me.ClearCity_BTN.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.ClearCity_BTN.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.ClearCity_BTN.Location = New System.Drawing.Point(124, 347)
+        Me.ClearCity_BTN.Location = New System.Drawing.Point(124, 409)
         Me.ClearCity_BTN.Name = "ClearCity_BTN"
         Me.ClearCity_BTN.Size = New System.Drawing.Size(104, 36)
         Me.ClearCity_BTN.TabIndex = 73
@@ -1512,7 +1494,7 @@ Partial Class frmSettings
         Me.CityBranch_List.Anchor = CType((((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Bottom) _
             Or System.Windows.Forms.AnchorStyles.Left) _
             Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.CityBranch_List.Columns.AddRange(New System.Windows.Forms.ColumnHeader() {Me.ColumnHeader10, Me.ColumnHeader23, Me.ColumnHeader28, Me.ColumnHeader29, Me.ColumnHeader30})
+        Me.CityBranch_List.Columns.AddRange(New System.Windows.Forms.ColumnHeader() {Me.ColumnHeader10, Me.ColumnHeader23, Me.ColumnHeader28, Me.ColumnHeader29, Me.ColumnHeader30, Me.ColumnHeader8})
         Me.CityBranch_List.Font = New System.Drawing.Font("Dubai", 9.749999!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.CityBranch_List.FullRowSelect = True
         Me.CityBranch_List.GridLines = True
@@ -1550,12 +1532,17 @@ Partial Class frmSettings
         Me.ColumnHeader30.Text = "Photo Category"
         Me.ColumnHeader30.Width = 120
         '
+        'ColumnHeader8
+        '
+        Me.ColumnHeader8.Text = "Region"
+        Me.ColumnHeader8.Width = 140
+        '
         'SaveCity_BTN
         '
         Me.SaveCity_BTN.BackColor = System.Drawing.Color.DarkSalmon
         Me.SaveCity_BTN.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.SaveCity_BTN.Font = New System.Drawing.Font("Dubai", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.SaveCity_BTN.Location = New System.Drawing.Point(292, 347)
+        Me.SaveCity_BTN.Location = New System.Drawing.Point(292, 409)
         Me.SaveCity_BTN.Name = "SaveCity_BTN"
         Me.SaveCity_BTN.Size = New System.Drawing.Size(95, 36)
         Me.SaveCity_BTN.TabIndex = 72
@@ -1605,8 +1592,6 @@ Partial Class frmSettings
         Me.TabPage5.PerformLayout()
         Me.GroupBox5.ResumeLayout(False)
         Me.GroupBox5.PerformLayout()
-        Me.GroupBox3.ResumeLayout(False)
-        Me.GroupBox3.PerformLayout()
         Me.Holiday_Tab.ResumeLayout(False)
         Me.GroupBox2.ResumeLayout(False)
         Me.GroupBox2.PerformLayout()
@@ -1658,11 +1643,7 @@ Partial Class frmSettings
     Friend WithEvents RegularRate_TXT As TextBox
     Friend WithEvents Label6 As Label
     Friend WithEvents TabPage5 As TabPage
-    Friend WithEvents Rate_CityAmount_TXT As TextBox
-    Friend WithEvents Rate_City_ComboB As ComboBox
-    Friend WithEvents GroupBox3 As GroupBox
     Friend WithEvents FileSystemWatcher1 As IO.FileSystemWatcher
-    Friend WithEvents Rate_Branch_BTN As Button
     Friend WithEvents GroupBox5 As GroupBox
     Friend WithEvents Rate_EmpSave_BTN As Button
     Friend WithEvents Rate_EmpAmount_TXT As TextBox
@@ -1671,7 +1652,6 @@ Partial Class frmSettings
     Friend WithEvents Label9 As Label
     Friend WithEvents Label8 As Label
     Friend WithEvents Rate_BioNo_TXT As TextBox
-    Friend WithEvents Label11 As Label
     Friend WithEvents Rate_EmpClear_BTN As Button
     Friend WithEvents Rate_Search_TXT As TextBox
     Friend WithEvents Rate_Search_BTN As Button
@@ -1737,10 +1717,6 @@ Partial Class frmSettings
     Friend WithEvents SearchCity_TXT As TextBox
     Friend WithEvents SearchCity_BTN As Button
     Friend WithEvents ClearCity_BTN As Button
-    Friend WithEvents Label41 As Label
-    Friend WithEvents Label19 As Label
-    Friend WithEvents Ecola_TXT As TextBox
-    Friend WithEvents CityClear_BTN As Button
     Friend WithEvents Label42 As Label
     Friend WithEvents BranchCategory_Combo As ComboBox
     Friend WithEvents ColumnHeader29 As ColumnHeader
@@ -1771,4 +1747,13 @@ Partial Class frmSettings
     Friend WithEvents Label16 As Label
     Friend WithEvents Label14 As Label
     Friend WithEvents txtMRCRate As TextBox
+    Friend WithEvents Label17 As Label
+    Friend WithEvents cboMRCRegion As ComboBox
+    Friend WithEvents Label18 As Label
+    Friend WithEvents txtMRCEcola As TextBox
+    Friend WithEvents btnMRCClear As Button
+    Friend WithEvents ColumnHeader7 As ColumnHeader
+    Friend WithEvents Label20 As Label
+    Friend WithEvents cboBranchRegion As ComboBox
+    Friend WithEvents ColumnHeader8 As ColumnHeader
 End Class

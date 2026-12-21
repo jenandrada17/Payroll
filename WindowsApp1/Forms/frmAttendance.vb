@@ -1201,21 +1201,6 @@ Public Class frmAttendance
                         txtRegHolDeduction.Text = IIf(IsDBNull(.Item("REGHOLIDAY_DEDUCTION")) Or .Item("REGHOLIDAY_DEDUCTION") = 0, "", .Item("REGHOLIDAY_DEDUCTION"))
 
                         txtRestDayDuty.Text = IIf(IsDBNull(.Item("DUTY_RESTDAY")) Or .Item("DUTY_RESTDAY").Equals("0"), "", .Item("DUTY_RESTDAY"))
-                        txtSpecRestDay.Text = IIf(IsDBNull(.Item("DUTY_SPEC_RESTDAY")) Or .Item("DUTY_SPEC_RESTDAY").Equals("0"), "", .Item("DUTY_SPEC_RESTDAY"))
-                        txtRegRestDay.Text = IIf(IsDBNull(.Item("DUTY_REG_RESTDAY")) Or .Item("DUTY_REG_RESTDAY").Equals("0"), "", .Item("DUTY_REG_RESTDAY"))
-
-                        txtRestDayOT.Text = IIf(IsDBNull(.Item("DUTY_RESTDAY_OT")) Or .Item("DUTY_RESTDAY_OT").Equals("0"), "", .Item("DUTY_RESTDAY_OT"))
-                        txtSpecOT.Text = IIf(IsDBNull(.Item("DUTY_SPEC_OT")) Or .Item("DUTY_SPEC_OT").Equals("0"), "", .Item("DUTY_SPEC_OT"))
-                        txtSpecRestDayOT.Text = IIf(IsDBNull(.Item("DUTY_SPEC_RESTDAY_OT")) Or .Item("DUTY_SPEC_RESTDAY_OT").Equals("0"), "", .Item("DUTY_SPEC_RESTDAY_OT"))
-                        txtRegOT.Text = IIf(IsDBNull(.Item("DUTY_REG_OT")) Or .Item("DUTY_REG_OT").Equals("0"), "", .Item("DUTY_REG_OT"))
-                        txtRegRestDayOT.Text = IIf(IsDBNull(.Item("DUTY_REG_RESTDAY_OT")) Or .Item("DUTY_REG_RESTDAY_OT").Equals("0"), "", .Item("DUTY_REG_RESTDAY_OT"))
-
-                        txtSpecNightShift.Text = IIf(IsDBNull(.Item("DUTY_SPEC_NIGHTSHIFT")) Or .Item("DUTY_SPEC_NIGHTSHIFT").Equals("0"), "", .Item("DUTY_SPEC_NIGHTSHIFT"))
-                        txtRegNightShift.Text = IIf(IsDBNull(.Item("DUTY_REG_NIGHTSHIFT")) Or .Item("DUTY_REG_NIGHTSHIFT").Equals("0"), "", .Item("DUTY_REG_NIGHTSHIFT"))
-
-                        txtOrdNightShiftOT.Text = IIf(IsDBNull(.Item("DUTY_ORD_NIGHTSHIFT_OT")) Or .Item("DUTY_ORD_NIGHTSHIFT_OT").Equals("0"), "", .Item("DUTY_ORD_NIGHTSHIFT_OT"))
-                        txtSpecNightShiftOT.Text = IIf(IsDBNull(.Item("DUTY_SPEC_NIGHTSHIFT_OT")) Or .Item("DUTY_SPEC_NIGHTSHIFT_OT").Equals("0"), "", .Item("DUTY_SPEC_NIGHTSHIFT_OT"))
-                        txtRegNightShiftOT.Text = IIf(IsDBNull(.Item("DUTY_REG_NIGHTSHIFT_OT")) Or .Item("DUTY_REG_NIGHTSHIFT_OT").Equals("0"), "", .Item("DUTY_REG_NIGHTSHIFT_OT"))
 
                         NewRateDaysCovered_NUP.Text = IIf(IsDBNull(.Item("NEW_RATE_DAYS_COVERED")) Or .Item("NEW_RATE_DAYS_COVERED").Equals("0"), "", .Item("NEW_RATE_DAYS_COVERED"))
                         txtNewRateLate.Text = IIf(IsDBNull(.Item("NEW_RATE_LATE_COVERED")) Or .Item("NEW_RATE_LATE_COVERED").Equals("0"), "", .Item("NEW_RATE_LATE_COVERED"))
@@ -1242,21 +1227,6 @@ Public Class frmAttendance
                 Save7_BTN.Tag = "ADDED"
 
                 txtRestDayDuty.Clear()
-                txtSpecRestDay.Clear()
-                txtRegRestDay.Clear()
-
-                txtRestDayOT.Clear()
-                txtSpecOT.Clear()
-                txtSpecRestDayOT.Clear()
-                txtRegOT.Clear()
-                txtRegRestDayOT.Clear()
-
-                txtSpecNightShift.Clear()
-                txtRegNightShift.Clear()
-
-                txtOrdNightShiftOT.Clear()
-                txtSpecNightShiftOT.Clear()
-                txtRegNightShiftOT.Clear()
 
                 NewRateDaysCovered_NUP.TextAlign = 0
                 txtNewRateLate.Clear()
@@ -1307,21 +1277,6 @@ Public Class frmAttendance
                 Dim night7 As Double = IIf(String.IsNullOrWhiteSpace(Night7_TXT.Text), 0, Night7_TXT.Text)
 
                 Dim DUTY_RESTDAY As Double = IIf(String.IsNullOrWhiteSpace(txtRestDayDuty.Text), 0, txtRestDayDuty.Text)
-                Dim DUTY_SPEC_RESTDAY As Double = IIf(String.IsNullOrWhiteSpace(txtSpecRestDay.Text), 0, txtSpecRestDay.Text)
-                Dim DUTY_REG_RESTDAY As Double = IIf(String.IsNullOrWhiteSpace(txtRegRestDay.Text), 0, txtRegRestDay.Text)
-
-                Dim DUTY_RESTDAY_OT As Double = IIf(String.IsNullOrWhiteSpace(txtRestDayOT.Text), 0, txtRestDayOT.Text)
-                Dim DUTY_SPEC_OT As Double = IIf(String.IsNullOrWhiteSpace(txtSpecOT.Text), 0, txtSpecOT.Text)
-                Dim DUTY_SPEC_RESTDAY_OT As Double = IIf(String.IsNullOrWhiteSpace(txtSpecRestDayOT.Text), 0, txtSpecRestDayOT.Text)
-                Dim DUTY_REG_OT As Double = IIf(String.IsNullOrWhiteSpace(txtRegOT.Text), 0, txtRegOT.Text)
-                Dim DUTY_REG_RESTDAY_OT As Double = IIf(String.IsNullOrWhiteSpace(txtRegRestDayOT.Text), 0, txtRegRestDayOT.Text)
-
-                Dim DUTY_SPEC_NIGHTSHIFT As Double = IIf(String.IsNullOrWhiteSpace(txtSpecNightShift.Text), 0, txtSpecNightShift.Text)
-                Dim DUTY_REG_NIGHTSHIFT As Double = IIf(String.IsNullOrWhiteSpace(txtRegNightShift.Text), 0, txtRegNightShift.Text)
-
-                Dim DUTY_ORD_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(txtOrdNightShiftOT.Text), 0, txtOrdNightShiftOT.Text)
-                Dim DUTY_SPEC_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(txtSpecNightShiftOT.Text), 0, txtSpecNightShiftOT.Text)
-                Dim DUTY_REG_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(txtRegNightShiftOT.Text), 0, txtRegNightShiftOT.Text)
 
                 Dim NEW_RATE_DAYS_COVERED As Double = IIf(String.IsNullOrWhiteSpace(NewRateDaysCovered_NUP.Text), 0, NewRateDaysCovered_NUP.Text)
                 Dim NEW_RATE_LATE_COVERED As Double = IIf(String.IsNullOrWhiteSpace(txtNewRateLate.Text), 0, txtNewRateLate.Text)
@@ -1367,10 +1322,7 @@ Public Class frmAttendance
 
                 SaveAttendanceEE(Bio7_TXT.Text, PAYROLL, Days7_TXT.Text, overtime, latee, undertimee,
                                      RHOLIDAY, SHOLIDAY, specHoliday_hrs, sil, 0, "", "", regHol_deduction, night7, True,
-                                     DUTY_RESTDAY, DUTY_SPEC_RESTDAY, DUTY_REG_RESTDAY, DUTY_RESTDAY_OT,
-                                     DUTY_SPEC_OT, DUTY_SPEC_RESTDAY_OT, DUTY_REG_OT, DUTY_REG_RESTDAY_OT,
-                                     DUTY_SPEC_NIGHTSHIFT, DUTY_REG_NIGHTSHIFT, DUTY_ORD_NIGHTSHIFT_OT, DUTY_SPEC_NIGHTSHIFT_OT, DUTY_REG_NIGHTSHIFT_OT,
-                                     NEW_RATE_DAYS_COVERED, NEW_RATE_LATE_COVERED, NEW_RATE_UT_COVERED, NEW_RATE_OT_COVERED,
+                                     DUTY_RESTDAY, NEW_RATE_DAYS_COVERED, NEW_RATE_LATE_COVERED, NEW_RATE_UT_COVERED, NEW_RATE_OT_COVERED,
                                      NEW_RATE_REGHOLIDAY_COVERED, NEW_RATE_SPECHOLIDAY_COVERED, regHol_additional)
 
                 SavePayout_IndividualL(Bio7_TXT.Text, PAYROLL, starting_date, ending_date)
@@ -1410,21 +1362,6 @@ Public Class frmAttendance
         SpecHol7_TXT.Clear()
 
         txtRestDayDuty.Clear()
-        txtSpecRestDay.Clear()
-        txtRegRestDay.Clear()
-
-        txtRestDayOT.Clear()
-        txtSpecOT.Clear()
-        txtSpecRestDayOT.Clear()
-        txtRegOT.Clear()
-        txtRegRestDayOT.Clear()
-
-        txtSpecNightShift.Clear()
-        txtRegNightShift.Clear()
-
-        txtOrdNightShiftOT.Clear()
-        txtSpecNightShiftOT.Clear()
-        txtRegNightShiftOT.Clear()
 
         NewRateDaysCovered_NUP.Value = Nothing
         txtNewRateLate.Clear()
@@ -1482,162 +1419,155 @@ Public Class frmAttendance
         End If
     End Sub
 
+    Private Function ReadCellDouble(cellVal As Object) As Double
+        If cellVal Is Nothing OrElse IsDBNull(cellVal) Then Return 0
+        Dim s As String = cellVal.ToString().Trim()
+        If s = "" Then Return 0
+        Dim result As Double = 0
+        If Double.TryParse(s, result) Then Return result
+        Return 0
+    End Function
+
     Private Sub Import7_BTN_Click(sender As Object, e As EventArgs) Handles Import7_BTN.Click
-        '=====================  ORIGIINAL ==============================
+        If String.IsNullOrWhiteSpace(Path7_TXT.Text) Then
+            MsgBox("Please select an Excel file to import.", MsgBoxStyle.Exclamation, "Invalid")
+            Exit Sub
+        End If
+
         eApp = New Excel.Application
-        eBook = eApp.Workbooks.Open(Path7_TXT.Text)
-        eSheet = eBook.Worksheets(1)
-        eCell = eSheet.UsedRange
+        eBook = Nothing
+        eSheet = Nothing
 
+        Try
+            eBook = eApp.Workbooks.Open(Path7_TXT.Text)
+            eSheet = eBook.Worksheets(1)
+            eCell = eSheet.UsedRange
 
-        MyConnection = New System.Data.OleDb.OleDbConnection($"provider=Microsoft.Jet.OLEDB.4.0;Data Source='{Path7_TXT.Text}';Extended Properties=Excel 8.0;")
+            Dim lastRow As Integer = eCell.Rows.Count
+            If lastRow < 2 Then
+                MsgBox("No data rows found in the selected Excel file.", MsgBoxStyle.Exclamation, "Invalid")
+                Exit Sub
+            End If
 
-        ''ONLY FOR JEN PC TESTING
-        'If Environment.MachineName = "JEN" Then
-        '    Dim connStr As String = $"Provider=Microsoft.ACE.OLEDB.12.0;Data Source={Path7_TXT.Text};Extended Properties='Excel 12.0 Xml;HDR=YES';"
-        '    MyConnection = New System.Data.OleDb.OleDbConnection(connStr)
-        'End If
+            Dim payroll As String = Paydate.ToShortDateString
+            distinct_bio.Clear()
 
-        MyCommand = New System.Data.OleDb.OleDbDataAdapter($"select * from [{eSheet.Name}$]", MyConnection)
-        MyCommand.TableMappings.Add("Table", "Net-informations.com")
-        DtSet = New System.Data.DataSet
-        MyCommand.Fill(DtSet)
+            progressBarStart(lastRow - 1)
 
-        Dim row As Integer
-        Dim payroll As String = Paydate.ToShortDateString
+            For row As Integer = 2 To lastRow
+                Dim rawBio As Object = eCell(row, 1).Value
+                If rawBio IsNot Nothing AndAlso IsNumeric(rawBio) Then
+                    Dim bioNo As String = rawBio.ToString().Trim()
+                    Dim totalDays As Double = ReadCellDouble(eCell(row, 3).Value)
+                    Dim overtime As Double = ReadCellDouble(eCell(row, 4).Value)
+                    Dim late As Double = ReadCellDouble(eCell(row, 5).Value)
+                    Dim undertime As Double = ReadCellDouble(eCell(row, 6).Value)
+                    Dim specHoliday_hrs As Double = ReadCellDouble(eCell(row, 7).Value)
+                    Dim nightRate As Double = ReadCellDouble(eCell(row, 8).Value)
 
-        progressBarStart(DtSet.Tables(0).Rows.Count)
+                    emp_status = GetData("EMP_STATUS", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
+                    dateEnded = GetData("DATE_ENDED", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
+                    dateStarted = GetData("DATEHIRED", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
 
-        For row = 2 To DtSet.Tables(0).Rows.Count + 1
-            If IsNumeric(eCell(row, 1).Value) Then
-                Dim bioNo As String = eCell(row, 1).Value
-                Dim fullname As String = eCell(row, 2).Value
-                Dim totalDays As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 3).Value), 0, eCell(row, 3).Value)
-                Dim overtime As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 4).Value), 0, eCell(row, 4).Value)
-                Dim late As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 5).Value), 0, eCell(row, 5).Value)
-                Dim undertime As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 6).Value), 0, eCell(row, 6).Value)
-                Dim specHoliday_hrs As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 7).Value), 0, eCell(row, 7).Value)
-                Dim nightRate As String = IIf(String.IsNullOrWhiteSpace(eCell(row, 8).Value), 0, eCell(row, 8).Value)
+                    Dim sil As Double = ReadCellDouble(eCell(row, 9).Value)
+                    Dim maxBranchSil As Double = GetSILEntitlement(dateStarted, ending_date)
+                    If sil > maxBranchSil Then sil = maxBranchSil
 
-                emp_status = GetData("EMP_STATUS", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
-                dateEnded = GetData("DATE_ENDED", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
-                dateStarted = GetData("DATEHIRED", $"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}'")
+                    '======================== HOLIDAY & REST DAY (COLS J, K, L) ============================
+                    Dim regHol_additional As Integer = CInt(ReadCellDouble(eCell(row, 10).Value))   ' Col J: Additional Local Reg. Holiday
+                    Dim DUTY_RESTDAY As Double = ReadCellDouble(eCell(row, 11).Value)                ' Col K: Rest Day Duty (dd)
+                    Dim regHol_deduction As Integer = CInt(ReadCellDouble(eCell(row, 12).Value))     ' Col L: Holiday Deduction (absent before/after reg. holiday)
 
-                Dim sil As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 9).Value), 0, CDbl(eCell(row, 9).Value))
-                Dim maxBranchSil As Double = GetSILEntitlement(dateStarted, ending_date)
-                If sil > maxBranchSil Then sil = maxBranchSil
+                    Dim regHoliday As Double = Math.Max(0, (REGHolidayCount(starting_date, ending_date) + regHol_additional) - regHol_deduction)
 
-                '======================== HOLIDAY ============================   
-                Dim regHol_additional As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 10).Value), 0, eCell(row, 10).Value)
-                Dim regHol_deduction As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 30).Value), 0, eCell(row, 30).Value)    'ABSENT BEFORE/AFTER REGULAR HOLIDAY
-                Dim regHoliday As Double = Math.Max(0, (REGHolidayCount(starting_date, ending_date) + regHol_additional) - regHol_deduction)
-
-                Dim DUTY_RESTDAY As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 11).Value), 0, eCell(row, 11).Value)
-                Dim DUTY_SPEC_RESTDAY As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 12).Value), 0, eCell(row, 12).Value)
-                Dim DUTY_REG_RESTDAY As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 13).Value), 0, eCell(row, 13).Value)
-
-                Dim DUTY_RESTDAY_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 14).Value), 0, eCell(row, 14).Value)
-                Dim DUTY_SPEC_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 15).Value), 0, eCell(row, 15).Value)
-                Dim DUTY_SPEC_RESTDAY_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 16).Value), 0, eCell(row, 16).Value)
-                Dim DUTY_REG_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 17).Value), 0, eCell(row, 17).Value)
-                Dim DUTY_REG_RESTDAY_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 18).Value), 0, eCell(row, 18).Value)
-
-                Dim DUTY_SPEC_NIGHTSHIFT As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 19).Value), 0, eCell(row, 19).Value)
-                Dim DUTY_REG_NIGHTSHIFT As Integer = IIf(String.IsNullOrWhiteSpace(eCell(row, 20).Value), 0, eCell(row, 20).Value)
-
-                Dim DUTY_ORD_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 21).Value), 0, eCell(row, 21).Value)
-                Dim DUTY_SPEC_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 22).Value), 0, eCell(row, 22).Value)
-                Dim DUTY_REG_NIGHTSHIFT_OT As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 23).Value), 0, eCell(row, 23).Value)
-
-                Dim NEW_RATE_DAYS_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 24).Value), 0, CDbl(eCell(row, 24).Value))
-                Dim NEW_RATE_LATE_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 25).Value), 0, CDbl(eCell(row, 25).Value))
-                Dim NEW_RATE_UT_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 26).Value), 0, CDbl(eCell(row, 26).Value))
-                Dim NEW_RATE_OT_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 27).Value), 0, CDbl(eCell(row, 27).Value))
-                Dim NEW_RATE_REGHOLIDAY_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 28).Value), 0, CDbl(eCell(row, 28).Value))
-                Dim NEW_RATE_SPECHOLIDAY_COVERED As Double = IIf(String.IsNullOrWhiteSpace(eCell(row, 29).Value), 0, CDbl(eCell(row, 29).Value))
-
-                ' I-cap ang covered holidays para hindi lumagpas sa actual qualified holiday ng empleyado
-                NEW_RATE_REGHOLIDAY_COVERED = Math.Max(0, Math.Min(regHoliday, NEW_RATE_REGHOLIDAY_COVERED))
-                NEW_RATE_SPECHOLIDAY_COVERED = Math.Max(0, Math.Min(CDbl(specHoliday_hrs), NEW_RATE_SPECHOLIDAY_COVERED))
-
-                If totalDays <> 0 Then
-                    RunCommand($"DELETE FROM PAYROLL_ATTENDANCE WHERE PAYDATE = '{payroll}' AND BRANCH_MANUAL = TRUE AND BIOMETRICID = {bioNo};")
-                    RunCommand($"DELETE FROM PAYROLL_PAYOUT WHERE PAYDATE = '{payroll}' AND BIOMETRIC_ID = {bioNo};")
-                    RunCommand($"DELETE FROM RECORDED_ALLOW_DEDUC WHERE PAYDATE = '{payroll}' AND BIO_NO = {bioNo};")
-
-                    '===================================== MINIMUM CHANGED =================================
-                    If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{payroll}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}' AND MINIMUM_RATE_UPDATED_AT = '{payroll}'") Then
-                        Dim new_days As Double = Math.Max(0, Math.Min(CDbl(totalDays), NEW_RATE_DAYS_COVERED))
-                        Dim old_days As Double = Math.Max(0, CDbl(totalDays) - new_days)
-
-                        Dim new_overtime As Double = Math.Max(0, Math.Min(CDbl(overtime), NEW_RATE_OT_COVERED))
-                        Dim old_overtime As Double = Math.Max(0, CDbl(overtime) - new_overtime)
-
-                        Dim new_late As Double = Math.Max(0, Math.Min(CDbl(late), NEW_RATE_LATE_COVERED))
-                        Dim old_late As Double = Math.Max(0, CDbl(late) - new_late)
-
-                        Dim new_undertime As Double = Math.Max(0, Math.Min(CDbl(undertime), NEW_RATE_UT_COVERED))
-                        Dim old_undertime As Double = Math.Max(0, CDbl(undertime) - new_undertime)
-
-                        Dim new_regHoliday As Double = NEW_RATE_REGHOLIDAY_COVERED
-                        Dim new_specHoliday As Double = NEW_RATE_SPECHOLIDAY_COVERED
-
-                        SaveTemporary(bioNo,
-                                  old_days, new_days,
-                                  old_overtime, new_overtime,
-                                  old_late, new_late,
-                                  old_undertime, new_undertime,
-                                  new_regHoliday, new_specHoliday, payroll)
+                    Dim specHolidayDays As Double = 0
+                    If specHoliday_hrs >= 8 Then
+                        specHolidayDays = specHoliday_hrs / 8
+                        If specHoliday_hrs Mod 8 > 0 Then specHolidayDays += 1
                     End If
 
+                    '======================== NEW MINIMUM RATE COVERED (COLS M - R) ========================
+                    Dim NEW_RATE_DAYS_COVERED As Double = ReadCellDouble(eCell(row, 13).Value)        ' Col M
+                    Dim NEW_RATE_LATE_COVERED As Double = ReadCellDouble(eCell(row, 14).Value)        ' Col N
+                    Dim NEW_RATE_UT_COVERED As Double = ReadCellDouble(eCell(row, 15).Value)          ' Col O
+                    Dim NEW_RATE_OT_COVERED As Double = ReadCellDouble(eCell(row, 16).Value)          ' Col P
+                    Dim NEW_RATE_REGHOLIDAY_COVERED As Double = ReadCellDouble(eCell(row, 17).Value)  ' Col Q
+                    Dim NEW_RATE_SPECHOLIDAY_COVERED As Double = ReadCellDouble(eCell(row, 18).Value) ' Col R
 
-                    'Friend Sub SaveAttendanceEE(biometric As Integer, paydate As String, days As String, overTime As String, late_total As String, under_total As String,
-                    '                            regHoliday As String, specHoliday As String, specHoliday_hrs As Double, SIL As Double, LATE_ADJUSTMENT As String, Optional LATE_APPROVED As String = "",
-                    '                                    Optional MORNING_OT As String = "", Optional regHol_deduction As Integer = 0, Optional NIGHT_RATE As String = "", Optional BRANCH As Boolean = False,
-                    '                                    Optional DUTY_RESTDAY As Double = 0, Optional DUTY_SPEC_RESTDAY As Double = 0, Optional DUTY_REG_RESTDAY As Double = 0,
-                    '                                    Optional DUTY_RESTDAY_OT As Double = 0, Optional DUTY_SPEC_OT As Double = 0, Optional DUTY_SPEC_RESTDAY_OT As Double = 0, Optional DUTY_REG_OT As Double = 0, Optional DUTY_REG_RESTDAY_OT As Double = 0,
-                    '                                    Optional DUTY_SPEC_NIGHTSHIFT As Double = 0, Optional DUTY_REG_NIGHTSHIFT As Double = 0, Optional DUTY_ORD_NIGHTSHIFT_OT As Double = 0, Optional DUTY_SPEC_NIGHTSHIFT_OT As Double = 0, Optional DUTY_REG_NIGHTSHIFT_OT As Double = 0,
-                    '                                    Optional NEW_RATE_DAYS_COVERED As Double = 0, Optional NEW_RATE_LATE_COVERED As Double = 0, Optional NEW_RATE_UT_COVERED As Double = 0, Optional NEW_RATE_OT_COVERED As Double = 0,
-                    '                                    Optional NEW_RATE_REGHOLIDAY_COVERED As Double = 0, Optional NEW_RATE_SPECHOLIDAY_COVERED As Double = 0, Optional regHol_additional As Integer = 0)
+                    ' I-cap ang covered holidays sa actual qualified holiday matapos ibawas ang Col L (Holiday Deduction)
+                    NEW_RATE_REGHOLIDAY_COVERED = Math.Max(0, Math.Min(regHoliday, NEW_RATE_REGHOLIDAY_COVERED))
+                    NEW_RATE_SPECHOLIDAY_COVERED = Math.Max(0, Math.Min(specHoliday_hrs, NEW_RATE_SPECHOLIDAY_COVERED))
 
-                    SaveAttendanceEE(bioNo, payroll, totalDays, overtime, late, undertime,
-                                 regHoliday, TotalSHoliday_LBL.Text, specHoliday_hrs, sil, Nothing, Nothing, Nothing, regHol_deduction, nightRate, True,
-                                 DUTY_RESTDAY, DUTY_SPEC_RESTDAY, DUTY_REG_RESTDAY,
-                                 DUTY_RESTDAY_OT, DUTY_SPEC_OT, DUTY_SPEC_RESTDAY_OT, DUTY_REG_OT, DUTY_REG_RESTDAY_OT,
-                                 DUTY_SPEC_NIGHTSHIFT, DUTY_REG_NIGHTSHIFT,
-                                 DUTY_ORD_NIGHTSHIFT_OT, DUTY_SPEC_NIGHTSHIFT_OT, DUTY_REG_NIGHTSHIFT_OT,
-                                 NEW_RATE_DAYS_COVERED, NEW_RATE_LATE_COVERED, NEW_RATE_UT_COVERED, NEW_RATE_OT_COVERED,
-                                 NEW_RATE_REGHOLIDAY_COVERED, NEW_RATE_SPECHOLIDAY_COVERED, regHol_additional)
+                    If totalDays <> 0 Then
+                        RunCommand($"DELETE FROM PAYROLL_ATTENDANCE WHERE PAYDATE = '{payroll}' AND BRANCH_MANUAL = TRUE AND BIOMETRICID = {bioNo};")
+                        RunCommand($"DELETE FROM PAYROLL_PAYOUT WHERE PAYDATE = '{payroll}' AND BIOMETRIC_ID = {bioNo};")
+                        RunCommand($"DELETE FROM RECORDED_ALLOW_DEDUC WHERE PAYDATE = '{payroll}' AND BIO_NO = {bioNo};")
 
-                    SavePayout_IndividualL(bioNo, payroll, starting_date, ending_date)
+                        '===================================== MINIMUM CHANGED =================================
+                        If ThisHasRow($"CHANGE_MINIMUM_RATE WHERE PAYDATE = '{payroll}'") AndAlso ThisHasRow($"TBL_EMPLOYEE WHERE BIOMETRICID = '{bioNo}' AND MINIMUM_RATE_UPDATED_AT = '{payroll}'") Then
+                            Dim new_days As Double = Math.Max(0, Math.Min(totalDays, NEW_RATE_DAYS_COVERED))
+                            Dim old_days As Double = Math.Max(0, totalDays - new_days)
 
-                    distinct_bio.Add(eCell(row, 1).Value)
+                            Dim new_overtime As Double = Math.Max(0, Math.Min(overtime, NEW_RATE_OT_COVERED))
+                            Dim old_overtime As Double = Math.Max(0, overtime - new_overtime)
+
+                            Dim new_late As Double = Math.Max(0, Math.Min(late, NEW_RATE_LATE_COVERED))
+                            Dim old_late As Double = Math.Max(0, late - new_late)
+
+                            Dim new_undertime As Double = Math.Max(0, Math.Min(undertime, NEW_RATE_UT_COVERED))
+                            Dim old_undertime As Double = Math.Max(0, undertime - new_undertime)
+
+                            SaveTemporary(bioNo,
+                                          old_days, new_days,
+                                          old_overtime, new_overtime,
+                                          old_late, new_late,
+                                          old_undertime, new_undertime,
+                                          NEW_RATE_REGHOLIDAY_COVERED, NEW_RATE_SPECHOLIDAY_COVERED, payroll)
+                        End If
+
+                        SaveAttendanceEE(CInt(bioNo), payroll, totalDays.ToString(), overtime.ToString(), late.ToString(), undertime.ToString(),
+                                         regHoliday.ToString(), specHolidayDays.ToString(), specHoliday_hrs, sil, Nothing, Nothing, Nothing, regHol_deduction, nightRate.ToString(), True,
+                                         DUTY_RESTDAY,
+                                         NEW_RATE_DAYS_COVERED, NEW_RATE_LATE_COVERED, NEW_RATE_UT_COVERED, NEW_RATE_OT_COVERED,
+                                         NEW_RATE_REGHOLIDAY_COVERED, NEW_RATE_SPECHOLIDAY_COVERED, regHol_additional)
+
+                        SavePayout_IndividualL(bioNo, payroll, starting_date, ending_date)
+
+                        distinct_bio.Add(bioNo)
+                    End If
+                ElseIf rawBio IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(rawBio.ToString()) Then
+                    MsgBox($"Row {row} is not a valid Biometric No.!", MsgBoxStyle.Exclamation)
                 End If
 
-                If frmMainForm.AppProgressBar.Value <> DtSet.Tables(0).Rows.Count Then frmMainForm.AppProgressBar.Value += 1
+                If frmMainForm.AppProgressBar.Value < frmMainForm.AppProgressBar.Maximum Then
+                    frmMainForm.AppProgressBar.Value += 1
+                End If
+            Next
 
-            Else
-                MsgBox($"row {row} is empty or not a valid Biometric No.!", MsgBoxStyle.Exclamation)
-            End If
-        Next
+            progressBarEnd()
 
-        progressBarEnd()
+            '====================== TRANSACTION LOG ==========================
+            SaveLogs($"IMPORTED BIOMETRIC - BRANCHES DTR ({String.Join(", ", distinct_bio)})", frmMainForm.UserName_LBL.Text)
 
-        '====================== TRANSACTION ==========================
-        Dim listt As String = Nothing
-        For Each bio As String In distinct_bio
-            If listt = Nothing Then
-                listt = bio
-            Else
-                listt = listt & ", " & bio
-            End If
-        Next
+            '=================================================================
+            PopulateComboBox(Paydate7_CB, "PAYROLL_ATTENDANCE", "PAYDATE", True)
+            PopulateBiometricSHEET(Branch_LV, Paydate, True)
+            Path7_TXT.Clear()
+            MsgBox("Successfully Imported!", MsgBoxStyle.Information, "Information")
 
-        SaveLogs($"IMPORTED BIOMETRIC - BRANCHES DTR ({listt})", frmMainForm.UserName_LBL.Text)
-
-        '=============================================================
-        PopulateComboBox(Paydate7_CB, "PAYROLL_ATTENDANCE", "PAYDATE", True)
-        PopulateBiometricSHEET(Branch_LV, Paydate, True)
+        Catch ex As Exception
+            MsgBox("Error importing Branch DTR Excel:" & vbCrLf & ex.Message, MsgBoxStyle.Critical, "Error")
+        Finally
+            progressBarEnd()
+            Try
+                If eBook IsNot Nothing Then eBook.Close(False)
+            Catch
+            End Try
+            Try
+                If eApp IsNot Nothing Then eApp.Quit()
+            Catch
+            End Try
+        End Try
     End Sub
 
     Private Sub B_AddPIDays_btn_Click(sender As Object, e As EventArgs) Handles B_AddPIDays_btn.Click
@@ -2346,6 +2276,7 @@ Public Class frmAttendance
         eBook.Close()
         eApp.Quit()
 
+
     End Sub
 
     Private Sub bio_InSys()
@@ -2856,7 +2787,7 @@ Public Class frmAttendance
             End If
 
             SaveAttendanceEE(biometric_No, paydate_, TotalDays_LBL.Text, TotalOTHr_LBL.Text, late_count.TotalMinutes, under_count.TotalMinutes,
-                             RHOLIDAY, SHOLIDAY, specHoliday_hrs, 0, Late_percentage, Nothing, Nothing, regHol_deduction)
+                             RHOLIDAY, SHOLIDAY, specHoliday_hrs, CurrentSILCount(), Late_percentage, Nothing, Nothing, regHol_deduction)
 
             InsertTempAttendance(biometric_No, paydate_, TotalDays_LBL.Text, TotalOTHr_LBL.Text,
                                     late_count.TotalMinutes, under_count.TotalMinutes, RHOLIDAY, SHOLIDAY)

@@ -156,14 +156,11 @@ Module SelectFromDatabase
     End Function
 
     Public Function GetMinimumRate(column As String, value As String) As Double
-        Dim minimum_rate As Integer = 0
-        Dim mysql As String = $"Select MINIMUM_RATE From PAYROLL_CITY_BRANCH where {column} = '{value}'"
+        Dim minimum_rate As Double = 0
+        Dim mysql As String = $"SELECT MINIMUM_RATE FROM PAYROLL_CITY_BRANCH WHERE {column} = '{DreadKnight(value)}' ORDER BY COALESCE(MINIMUM_RATE, 0) DESC"
         Dim ds As DataSet = LoadSQL(mysql, "PAYROLL_CITY_BRANCH")
-        If ds.Tables(0).Rows.Count > 0 Then
-            Dim dr As DataRow = ds.Tables(0).Rows(0)
-            With dr
-                minimum_rate = IIf(IsDBNull(.Item("MINIMUM_RATE")), 0, .Item("MINIMUM_RATE"))
-            End With
+        If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+            minimum_rate = If(IsDBNull(ds.Tables(0).Rows(0)("MINIMUM_RATE")), 0, CDbl(ds.Tables(0).Rows(0)("MINIMUM_RATE")))
         End If
         Return minimum_rate
     End Function
@@ -1017,87 +1014,42 @@ Module SelectFromDatabase
     End Sub
 
     Friend Sub PopulateBiometricSHEET(LV As ListView, Paydate As String, Optional branch As Boolean = False, Optional searchName As String = "")
-        LV.Items.Clear()
+        Dim branchCondition As String = If(branch, "A.BRANCH_MANUAL = TRUE", "A.BRANCH_MANUAL IS NULL")
+        Dim searchFilter As String = BuildEmpSearchFilter(searchName, "B", "A.BIOMETRICID")
 
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        'IF BRANCH MANUAL
-        Dim branchCondition As String = "BRANCH_MANUAL is null"
-        If branch Then branchCondition = "BRANCH_MANUAL = True"
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"Select A.*, EMP_STATUS, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME  
-                    From PAYROLL_ATTENDANCE A inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRICID 
-                    where A.PAYDATE = '{Paydate}' and {branchCondition} and  ("
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(A.BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX ELSE ''
-                                    END) LIKE UPPER('%{name}%')) ORDER BY LASTNAME, FIRSTNAME ASC "
-            Next
-
-        Else
-            mysql = $"Select  A.*, EMP_STATUS, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME 
-                        From PAYROLL_ATTENDANCE A inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRICID 
-                        where A.PAYDATE = '{Paydate}' and {branchCondition} ORDER BY LASTNAME, FIRSTNAME ASC "
-        End If
+        Dim mysql As String = $"SELECT A.*, B.EMP_STATUS, 
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME 
+                FROM PAYROLL_ATTENDANCE A
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRICID 
+                WHERE A.PAYDATE = '{Paydate}' AND {branchCondition}
+                {searchFilter}
+                ORDER BY B.LASTNAME, B.FIRSTNAME ASC"
 
         TestingScript_String(mysql)
 
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_ATTENDANCE")
-            If ds.Tables(0).Rows.Count > 0 Then
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim i As ListViewItem = LV.Items.Add(dr("BIOMETRICID").ToString())
+                        i.SubItems.Add(dr("FULLNAME").ToString()).Tag = dr("ID")
+                        i.SubItems.Add(dr("PRESENT_DAYS").ToString())
+                        i.SubItems.Add(If(CDbl(dr("OVERTIME")) = 0, "", dr("OVERTIME").ToString()))
+                        i.SubItems.Add(If(CDbl(dr("LATE")) = 0, "", dr("LATE").ToString()))
+                        i.SubItems.Add(If(CDbl(dr("UNDERTIME")) = 0, "", dr("UNDERTIME").ToString()))
 
-                progressBarStart(ds.Tables(0).Rows.Count)
-
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-                        Dim i As ListViewItem = LV.Items.Add(.Item("BIOMETRICID"))
-                        i.SubItems.Add(.item("FULLNAME")).Tag = .Item("ID")
-                        i.SubItems.Add(.Item("PRESENT_DAYS"))
-                        i.SubItems.Add(IIf(.Item("OVERTIME") = 0, "", .Item("OVERTIME")))
-                        i.SubItems.Add(IIf(.Item("LATE") = 0, "", .Item("LATE")))
-                        i.SubItems.Add(IIf(.Item("UNDERTIME") = 0, "", .Item("UNDERTIME")))
-                        Console.WriteLine($"BIOMETRICID - { .Item("BIOMETRICID")}")
-
-                        If IsDBNull(.Item("EMP_STATUS")) Then
-                            i.BackColor = Color.Wheat
-                        ElseIf String.IsNullOrWhiteSpace(.Item("EMP_STATUS")) Then
-                            i.BackColor = Color.Wheat
-                        ElseIf .Item("EMP_STATUS") = "INACTIVE" Then
+                        If IsDBNull(dr("EMP_STATUS")) OrElse String.IsNullOrWhiteSpace(dr("EMP_STATUS").ToString()) OrElse dr("EMP_STATUS").ToString() = "INACTIVE" Then
                             i.BackColor = Color.Wheat
                         End If
-                    End With
-
-                    frmMainForm.AppProgressBar.Value += 1
-                Next
-                progressBarEnd()
-            End If
+                    Next
+                End If
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
 
@@ -1436,75 +1388,37 @@ Module SelectFromDatabase
     End Function
 
     Friend Sub Lists_Allowance(LV As ListView, Optional searchName As String = "")
+        Dim searchFilter As String = BuildEmpSearchFilter(searchName, "B", "A.BIOMETRIC_NO")
 
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = "select A.*, A.id as allow_id, B.*, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME
-                        from PAYROLL_ALLOWANCES A inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRIC_NO where ALLOWED = 'YES' and ("
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(BIOMETRIC_NO) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%')) 
-                        AND NOT EXISTS (
-                                SELECT 1
-                                FROM USER_ACCESSIBILITY UA
-                                WHERE UA.COMPANY = B.COMPANY
-                                AND UA.USERID = {userID})
-                        ORDER BY FULLNAME, allow_id  ASC "
-            Next
-
-        Else
-            mysql = $"select A.*, A.id as allow_id, B.*, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME
-                        from PAYROLL_ALLOWANCES A 
-                        inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRIC_NO 
-                        where ALLOWED = 'YES' 
-                        AND NOT EXISTS (
-                                SELECT 1
-                                FROM USER_ACCESSIBILITY UA
-                                WHERE UA.COMPANY = B.COMPANY
-                                AND UA.USERID = {userID})
-                        ORDER BY FULLNAME, allow_id ASC "
-        End If
+        Dim mysql As String = $"SELECT A.*, A.ID AS allow_id, B.*, 
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                FROM PAYROLL_ALLOWANCES A 
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_NO 
+                WHERE A.ALLOWED = 'YES' 
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM USER_ACCESSIBILITY UA
+                      WHERE UA.COMPANY = B.COMPANY
+                        AND UA.USERID = {userID}
+                  )
+                  {searchFilter}
+                ORDER BY FULLNAME, allow_id ASC"
 
         TestingScript_String(mysql)
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_ALLOWANCES")
-            LV.Items.Clear()
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                AddRow_Allowance(dr, LV)
-                frmMainForm.AppProgressBar.Value += 1
-            Next
-            progressBarEnd()
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        AddRow_Allowance(dr, LV)
+                    Next
+                End If
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
 
@@ -1662,129 +1576,6 @@ Module SelectFromDatabase
 
         Return DATEE
     End Function
-
-    Friend Sub Lists_Rate(listview As ListView, Optional searchName As String = "")
-
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"Select A.*, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME
-                    From TBL_EMPLOYEE A where "
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(EMP_STATUS) LIKE UPPER('%{name}%') ORDER BY COMPANY, BRANCHCODE ASC "
-            Next
-
-        Else
-            mysql = $"Select A.*, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME  
-                    From TBL_EMPLOYEE A ORDER BY COMPANY, BRANCHCODE ASC "
-        End If
-
-        Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-            If ds.Tables(0).Rows.Count > 0 Then
-
-                listview.Items.Clear()
-                progressBarStart(ds.Tables(0).Rows.Count)
-
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-
-                        Dim rate As String = IIf(IsDBNull(.Item("RATE_DAILY")), "", .Item("RATE_DAILY"))
-
-                        Dim i As ListViewItem = listview.Items.Add(IIf(IsDBNull(.Item("BRANCHCODE")), "", .Item("BRANCHCODE")))
-                        i.SubItems.Add(.Item("FULLNAME"))
-                        i.SubItems.Add(.Item("BIOMETRICID"))
-                        i.SubItems.Add(rate)
-
-                        If IsDBNull(.Item("EMP_STATUS")) Then
-                            i.BackColor = Color.Wheat
-                        ElseIf String.IsNullOrWhiteSpace(.Item("EMP_STATUS")) Then
-                            i.BackColor = Color.Wheat
-                        ElseIf .Item("EMP_STATUS") = "INACTIVE" Then
-                            i.BackColor = Color.Wheat
-                        End If
-                    End With
-                    frmMainForm.AppProgressBar.Value += 1
-                Next
-            End If
-        End Using
-
-        progressBarEnd()
-    End Sub
-
-    Friend Sub Lists_City_Branch(listview As ListView, Optional searchName As String = "")
-
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"Select * From PAYROLL_CITY_BRANCH where "
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHNAME) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(CITY) LIKE UPPER('%{name}%') ORDER BY CITY, BRANCHNAME , BRANCHCODE ASC "
-            Next
-
-        Else
-            mysql = $"Select * From PAYROLL_CITY_BRANCH ORDER BY CITY, BRANCHNAME, BRANCHCODE ASC "
-        End If
-
-        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_CITY_BRANCH")
-            If ds.Tables(0).Rows.Count > 0 Then
-
-                listview.Items.Clear()
-                progressBarStart(ds.Tables(0).Rows.Count)
-
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-                        Dim i As ListViewItem = listview.Items.Add(IIf(IsDBNull(.Item("CITY")), "", .Item("CITY")))
-                        i.SubItems.Add(IIf(IsDBNull(.Item("BRANCHNAME")), "", .Item("BRANCHNAME")))
-                        i.SubItems.Add(IIf(IsDBNull(.Item("BRANCHCODE")), "", .Item("BRANCHCODE")))
-                        i.SubItems.Add(IIf(IsDBNull(.Item("ADDRESS")), "", .Item("ADDRESS")))
-                        i.SubItems.Add(IIf(IsDBNull(.Item("CATEGORY")), "", .Item("CATEGORY")))
-                    End With
-                    frmMainForm.AppProgressBar.Value += 1
-                Next
-            End If
-        End Using
-
-        progressBarEnd()
-    End Sub
 
     Friend Sub Lists_Deduction_History(LV As ListView, Optional searchName As String = "")
         Dim searchFilter As String = ""
@@ -2293,101 +2084,59 @@ Module SelectFromDatabase
         Return TOTALS
     End Function
 
-    Friend Function Lists_Payout(LV As ListView, paydate As String, Optional searchName As String = "")
-
-        LV.Items.Clear()
-        Dim netPay As Decimal = 0
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"Select A.*, B.*, 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME  
-                        From PAYROLL_PAYOUT A 
-                        inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRIC_ID 
-                        where 
-                        NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})
-                        AND paydate = '{paydate}' and ( "
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(BIOMETRIC_ID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                        CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                        END || 
-                        CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX ELSE ''
-                        END) LIKE UPPER('%{name}%') OR  "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%')) ORDER BY LASTNAME, FIRSTNAME"
-            Next
-
-        Else
-            mysql = $"Select A.*, B.*,  
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME  
-                        From PAYROLL_PAYOUT A  
-                        INNER JOIN TBL_EMPLOYEE B on B.BIOMETRICID = A.BIOMETRIC_ID 
-                        where 
-                        NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID}) 
-                        AND paydate ='{paydate}'                          
-                        ORDER BY FULLNAME"
+    Friend Function Lists_Payout(LV As ListView, paydate As String, Optional searchName As String = "") As String
+        Dim netPay As Decimal = 0D
+        If String.IsNullOrWhiteSpace(paydate) Then
+            LV.Items.Clear()
+            Return "Net Pay: 0.00"
         End If
 
+        Dim searchFilter As String = BuildEmpSearchFilter(searchName, "B", "A.BIOMETRIC_ID")
+        Dim mysql As String = $"SELECT A.*, B.EMP_STATUS,
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME  
+                FROM PAYROLL_PAYOUT A  
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID 
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM USER_ACCESSIBILITY UA
+                    WHERE UA.COMPANY = B.COMPANY
+                      AND UA.USERID = {userID}
+                )
+                  AND A.PAYDATE = '{paydate}'
+                  {searchFilter}
+                ORDER BY FULLNAME ASC"
+
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAYOUT")
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                With dr
-                    Dim i As ListViewItem = LV.Items.Add(.Item("FULLNAME"))
-                    i.SubItems.Add(FormatNumber(.Item("TOTAL_BASIC"))).Tag = .Item("BIOMETRIC_ID")
-                    i.SubItems.Add(FormatNumber(.Item("GROSS_AMOUNT")))
-                    i.SubItems.Add(FormatNumber(.Item("SSS_COMP")))
-                    i.SubItems.Add(FormatNumber(.Item("PAGIBIG_COMP")))
-                    i.SubItems.Add(FormatNumber(.Item("PHILHEALTH_COMP")))
-                    i.SubItems.Add(FormatNumber(.Item("TOTAL_ALLOWANCE")))
-                    i.SubItems.Add(FormatNumber(.Item("TOTAL_DEDUCTION")))
-                    i.SubItems.Add(FormatNumber(.Item("NET_PAY")))
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim rowNet As Decimal = If(IsDBNull(dr("NET_PAY")), 0D, CDec(dr("NET_PAY")))
+                        Dim i As ListViewItem = LV.Items.Add(dr("FULLNAME").ToString())
+                        i.SubItems.Add(FormatNumber(dr("TOTAL_BASIC"))).Tag = dr("BIOMETRIC_ID")
+                        i.SubItems.Add(FormatNumber(dr("GROSS_AMOUNT")))
+                        i.SubItems.Add(FormatNumber(dr("SSS_COMP")))
+                        i.SubItems.Add(FormatNumber(dr("PAGIBIG_COMP")))
+                        i.SubItems.Add(FormatNumber(dr("PHILHEALTH_COMP")))
+                        i.SubItems.Add(FormatNumber(dr("TOTAL_ALLOWANCE")))
+                        i.SubItems.Add(FormatNumber(dr("TOTAL_DEDUCTION")))
+                        i.SubItems.Add(FormatNumber(rowNet))
 
-                    If IsDBNull(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf String.IsNullOrWhiteSpace(.Item("EMP_STATUS")) Then
-                        i.BackColor = Color.Wheat
-                    ElseIf .Item("EMP_STATUS") = "INACTIVE" Then
-                        i.BackColor = Color.Wheat
-                    End If
+                        If IsDBNull(dr("EMP_STATUS")) OrElse String.IsNullOrWhiteSpace(dr("EMP_STATUS").ToString()) OrElse dr("EMP_STATUS").ToString() = "INACTIVE" Then
+                            i.BackColor = Color.Wheat
+                        End If
 
-                    netPay += FormatNumber(.Item("NET_PAY"))
-                End With
-
-                frmMainForm.AppProgressBar.Value += 1
-            Next
-            progressBarEnd()
+                        netPay += CDec(FormatNumber(rowNet))
+                    Next
+                End If
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
+
         Return $"Net Pay: {FormatNumber(netPay)}"
     End Function
 
@@ -2529,85 +2278,38 @@ Module SelectFromDatabase
             End If
         End Using
     End Sub
+
     Friend Sub Lists_Employees(LV As ListView, Optional searchName As String = "")
+        Dim searchFilter As String = BuildEmpSearchFilter(searchName, "A", "A.BIOMETRICID", True)
 
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"select A.*,  
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME  
-                            from TBL_EMPLOYEE A where "
-
-            For Each name In strWords
-                mysql &= $"({vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                            CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                            END || 
-                            CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX ELSE ''
-                            END) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(EMP_STATUS) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(EMP_POSITION) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(SSSNO) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(PHILHEALTHNO) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(TINNO) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(PAGIBIG) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(HO_CATEGORY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(COMMON_CATEGORY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(EMAILADD) LIKE UPPER('%{name}%')) 
-                        AND NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = A.COMPANY
-                                   AND UA.USERID = {userID}) 
-                        ORDER BY COMPANY, BRANCHCODE ASC "
-            Next
-
-        Else
-            mysql = $"select A.*,  
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME 
-                            FROM TBL_EMPLOYEE A 
-                            WHERE NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = A.COMPANY
-                                   AND UA.USERID = {userID})
-                            ORDER BY COMPANY, BRANCHCODE ASC "
-        End If
+        Dim mysql As String = $"SELECT A.*,  
+                        A.LASTNAME || ', ' || A.FIRSTNAME || 
+                        CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                        CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME 
+                    FROM TBL_EMPLOYEE A 
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM USER_ACCESSIBILITY UA
+                        WHERE UA.COMPANY = A.COMPANY
+                          AND UA.USERID = {userID}
+                    )
+                    {searchFilter}
+                    ORDER BY A.COMPANY, A.BRANCHCODE, A.LASTNAME, A.FIRSTNAME ASC"
 
         TestingScript_String(mysql)
 
         Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-            LV.Items.Clear()
-            progressBarStart(ds.Tables(0).Rows.Count)
-            For Each dr In ds.Tables(0).Rows
-                AddRow_Payroll_Employee(dr, LV)
-
-                frmMainForm.AppProgressBar.Value += 1
-            Next
-            progressBarEnd()
+            LV.BeginUpdate()
+            Try
+                LV.Items.Clear()
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        AddRow_Payroll_Employee(dr, LV)
+                    Next
+                End If
+            Finally
+                LV.EndUpdate()
+            End Try
         End Using
     End Sub
 
@@ -2939,87 +2641,105 @@ Module SelectFromDatabase
         Return specHoliday_hrs
     End Function
 
-    Friend Sub Lists_TimeInOut(listview As ListView, Optional searchName As String = "")
+    Friend Sub Lists_Rate(listview As ListView, Optional searchName As String = "")
+        Dim searchFilter As String = BuildEmpSearchFilter(searchName, "A", "A.BIOMETRICID", True)
 
-        Dim secured_str As String = searchName
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
-
-        If searchName.Length <> 0 Then
-
-            mysql = $"Select A.*, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME
-                    From TBL_EMPLOYEE A where "
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(EMP_STATUS) LIKE UPPER('%{name}%') ORDER BY COMPANY, BRANCHCODE ASC "
-            Next
-
-        Else
-            mysql = $"Select  A.*, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME
-                    From TBL_EMPLOYEE A ORDER BY COMPANY, BRANCHCODE ASC "
-        End If
+        Dim mysql As String = $"SELECT A.*, 
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME  
+                FROM TBL_EMPLOYEE A
+                WHERE 1=1 {searchFilter}
+                ORDER BY A.COMPANY, A.BRANCHCODE, FULLNAME ASC"
 
         Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
-            If ds.Tables(0).Rows.Count > 0 Then
-
+            listview.BeginUpdate()
+            Try
                 listview.Items.Clear()
-                progressBarStart(ds.Tables(0).Rows.Count)
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim rate As String = If(IsDBNull(dr("RATE_DAILY")), "", dr("RATE_DAILY").ToString())
+                        Dim i As ListViewItem = listview.Items.Add(If(IsDBNull(dr("BRANCHCODE")), "", dr("BRANCHCODE").ToString()))
+                        i.SubItems.Add(dr("FULLNAME").ToString())
+                        i.SubItems.Add(dr("BIOMETRICID").ToString())
+                        i.SubItems.Add(rate)
 
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-
-                        Dim TIME_IN, TIME_OUT As DateTime
-                        Dim branchCode As String = IIf(IsDBNull(.Item("BRANCHCODE")), Nothing, .Item("BRANCHCODE"))
-
-                        Dim i As ListViewItem = listview.Items.Add(branchCode)
-                        i.SubItems.Add(.Item("FULLNAME"))
-
-                        If Not IsDBNull(.Item("TIME_IN")) Then
-                            TIME_IN = .Item("TIME_IN")
-                            i.SubItems.Add(TIME_IN.ToShortTimeString)
+                        If IsDBNull(dr("EMP_STATUS")) OrElse String.IsNullOrWhiteSpace(dr("EMP_STATUS").ToString()) OrElse dr("EMP_STATUS").ToString() = "INACTIVE" Then
+                            i.BackColor = Color.Wheat
                         End If
-
-                        If Not IsDBNull(.Item("TIME_OUT")) Then
-                            TIME_OUT = .Item("TIME_OUT")
-                            i.SubItems.Add(TIME_OUT.ToShortTimeString)
-                        End If
-
-                    End With
-
-                    frmMainForm.AppProgressBar.Value += 1
-                Next
-            End If
+                    Next
+                End If
+            Finally
+                listview.EndUpdate()
+            End Try
         End Using
+    End Sub
 
-        progressBarEnd()
+    Friend Sub Lists_TimeInOut(listview As ListView, Optional searchName As String = "")
+        Dim searchFilter As String = BuildEmpSearchFilter(searchName, "A", "A.BIOMETRICID", True)
+
+        Dim mysql As String = $"SELECT A.*, 
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME
+                FROM TBL_EMPLOYEE A
+                WHERE 1=1 {searchFilter}
+                ORDER BY A.COMPANY, A.BRANCHCODE, FULLNAME ASC"
+
+        Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
+            listview.BeginUpdate()
+            Try
+                listview.Items.Clear()
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim branchCode As String = If(IsDBNull(dr("BRANCHCODE")), "", dr("BRANCHCODE").ToString())
+                        Dim i As ListViewItem = listview.Items.Add(branchCode)
+                        i.SubItems.Add(dr("FULLNAME").ToString())
+
+                        If Not IsDBNull(dr("TIME_IN")) Then i.SubItems.Add(CDate(dr("TIME_IN")).ToShortTimeString())
+                        If Not IsDBNull(dr("TIME_OUT")) Then i.SubItems.Add(CDate(dr("TIME_OUT")).ToShortTimeString())
+                    Next
+                End If
+            Finally
+                listview.EndUpdate()
+            End Try
+        End Using
+    End Sub
+
+    Friend Sub Lists_City_Branch(listview As ListView, Optional searchName As String = "")
+        Dim searchFilter As String = ""
+        If Not String.IsNullOrWhiteSpace(searchName) Then
+            Dim secured_str As String = DreadKnight(searchName.Trim())
+            Dim strWords As String() = secured_str.Split(New Char() {" "c, ","c}, StringSplitOptions.RemoveEmptyEntries)
+            For Each word As String In strWords
+                searchFilter &= $" AND (UPPER(COALESCE(BRANCHCODE, '')) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(COALESCE(BRANCHNAME, '')) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(COALESCE(CITY, '')) LIKE UPPER('%{word}%') " &
+                                $"OR UPPER(COALESCE(REGION, '')) LIKE UPPER('%{word}%'))"
+            Next
+        End If
+
+        Dim mysql As String = $"SELECT * FROM PAYROLL_CITY_BRANCH WHERE 1=1 {searchFilter} ORDER BY REGION, CITY, BRANCHNAME, BRANCHCODE ASC"
+
+        Using ds As DataSet = LoadSQL(mysql, "PAYROLL_CITY_BRANCH")
+            listview.BeginUpdate()
+            Try
+                listview.Items.Clear()
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                    Dim hasRegion As Boolean = ds.Tables(0).Columns.Contains("REGION")
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim i As ListViewItem = listview.Items.Add(If(IsDBNull(dr("CITY")), "", dr("CITY").ToString()))
+                        i.SubItems.Add(If(IsDBNull(dr("BRANCHNAME")), "", dr("BRANCHNAME").ToString()))
+                        i.SubItems.Add(If(IsDBNull(dr("BRANCHCODE")), "", dr("BRANCHCODE").ToString()))
+                        i.SubItems.Add(If(IsDBNull(dr("ADDRESS")), "", dr("ADDRESS").ToString()))
+                        i.SubItems.Add(If(IsDBNull(dr("CATEGORY")), "", dr("CATEGORY").ToString()))
+                        i.SubItems.Add(If(hasRegion AndAlso Not IsDBNull(dr("REGION")), dr("REGION").ToString(), ""))
+                    Next
+                End If
+            Finally
+                listview.EndUpdate()
+            End Try
+        End Using
     End Sub
 
     Public Function GetTimeInOut(BIO_NO As String) As (Time_in As DateTime, Time_out As DateTime)
@@ -3832,89 +3552,31 @@ Module SelectFromDatabase
 
     Friend Sub ListOF_PAF(grid As DataGridView, Optional search As String = Nothing)
         grid.Rows.Clear()
-        Dim mysql As String
 
-        If search <> Nothing Then
-
-            Dim secured_str As String = search
-            secured_str = DreadKnight(secured_str)
-            Dim strWords As String() = secured_str.Split(New Char() {" "c})
-            Dim name As String
-
-            If IsNumeric(search) Then
-                mysql = $"Select A.*, B.BIOMETRICID as bioNo, 
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME
-                            from PAYROLL_PAF A 
-                            inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIO_NO 
-                            WHERE PAF_NO = '{search}' Or BIO_NO = '{search}'
-                            AND NOT EXISTS (
-                                SELECT 1
-                                FROM USER_ACCESSIBILITY UA
-                                WHERE UA.COMPANY = B.COMPANY
-                                AND UA.USERID = {userID})"
+        Dim searchFilter As String = ""
+        If Not String.IsNullOrWhiteSpace(search) Then
+            If IsNumeric(search.Trim()) Then
+                Dim sNum As String = DreadKnight(search.Trim())
+                searchFilter = $" AND (A.PAF_NO = '{sNum}' OR A.BIO_NO = '{sNum}')"
             Else
-
-                mysql = $"Select A.*, B.BIOMETRICID as bioNo, 
-                    LASTNAME || ', ' || FIRSTNAME || 
-                    CASE
-                        WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                        ELSE ''
-                    END || 
-                    CASE 
-                        WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                        ELSE ''
-                    END AS FULLNAME
-                    from PAYROLL_PAF A 
-                    inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIO_NO WHERE ("
-
-                For Each name In strWords
-                    mysql &= $"{vbCr}UPPER(BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                    mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                    mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                    mysql &= $"{vbCr}UPPER(BRANCHCODE) LIKE UPPER('%{name}%'))
-                            AND NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})
-                            ORDER BY FULLNAME"
-                Next
-
+                searchFilter = BuildEmpSearchFilter(search, "B", "B.BIOMETRICID")
             End If
-
-        Else
-            mysql = $"Select A.*, B.BIOMETRICID as bioNo, 
-                            LASTNAME || ', ' || FIRSTNAME || 
-                            CASE
-                                WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                                ELSE ''
-                            END || 
-                            CASE 
-                                WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                                ELSE ''
-                            END AS FULLNAME
-                            from PAYROLL_PAF A 
-                            inner join TBL_EMPLOYEE B on B.BIOMETRICID = A.BIO_NO 
-                            where NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = B.COMPANY
-                                   AND UA.USERID = {userID})
-                            Order by FULLNAME"
-
         End If
+
+        Dim mysql As String = $"SELECT A.*, B.BIOMETRICID AS bioNo, 
+                    B.LASTNAME || ', ' || B.FIRSTNAME || 
+                    CASE WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX ELSE '' END AS FULLNAME
+                FROM PAYROLL_PAF A 
+                INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO 
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM USER_ACCESSIBILITY UA
+                    WHERE UA.COMPANY = B.COMPANY
+                      AND UA.USERID = {userID}
+                )
+                {searchFilter}
+                ORDER BY FULLNAME ASC"
 
         TestingScript_String(mysql)
         Using ds As DataSet = LoadSQL(mysql, "PAYROLL_PAF")
@@ -4230,66 +3892,23 @@ Module SelectFromDatabase
     Friend Sub PopulateINACTIVE_Employees(datagrid As DataGridView, Optional search As String = "")
         datagrid.Rows.Clear()
 
-        Dim secured_str As String = search
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
+        Dim searchFilter As String = BuildEmpSearchFilter(search, "A", "A.BIOMETRICID", True)
 
-        If search.Length <> 0 Then
-
-            mysql = "SELECT 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME, 
-                        BIOMETRICID, EMP_POSITION, COMPANY, HO_CATEGORY, STATUS, DATE_ENDED, RATE_DAILY, SOA_PATH, SOA_REMARKS
-                    FROM TBL_EMPLOYEE A 
-                    WHERE EMP_STATUS = 'INACTIVE' AND SOA_PATH IS NULL AND ("
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(EMP_POSITION) LIKE UPPER('%{name}%')) 
-                        AND NOT EXISTS (
-                            SELECT 1
-                            FROM USER_ACCESSIBILITY UA
-                            WHERE UA.COMPANY = A.COMPANY
-                            AND UA.USERID = {userID})
-                        ORDER BY DATE_ENDED DESC, FULLNAME ASC "
-            Next
-
-        Else
-            mysql = $"SELECT 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME, 
-                        BIOMETRICID, EMP_POSITION, COMPANY, HO_CATEGORY, STATUS, DATE_ENDED, RATE_DAILY, SOA_PATH, SOA_REMARKS
-                    FROM TBL_EMPLOYEE A 
-                    WHERE (EMP_STATUS = 'INACTIVE' AND SOA_PATH IS NULL)
-                    AND NOT EXISTS (
-                            SELECT 1
-                            FROM USER_ACCESSIBILITY UA
-                            WHERE UA.COMPANY = A.COMPANY
-                            AND UA.USERID = {userID})
-                    ORDER BY DATE_ENDED DESC, FULLNAME ASC "
-        End If
+        Dim mysql As String = $"SELECT 
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME, 
+                    A.BIOMETRICID, A.EMP_POSITION, A.COMPANY, A.HO_CATEGORY, A.STATUS, A.DATE_ENDED, A.RATE_DAILY, A.SOA_PATH, A.SOA_REMARKS
+                FROM TBL_EMPLOYEE A 
+                WHERE A.EMP_STATUS = 'INACTIVE' AND A.SOA_PATH IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM USER_ACCESSIBILITY UA
+                      WHERE UA.COMPANY = A.COMPANY
+                        AND UA.USERID = {userID}
+                  )
+                  {searchFilter}
+                ORDER BY A.DATE_ENDED DESC, FULLNAME ASC"
 
         TestingScript_String(mysql)
         Console.WriteLine(mysql)
@@ -4338,64 +3957,23 @@ Module SelectFromDatabase
     Friend Sub PopulateSOA_Attachment(datagrid As DataGridView, Optional search As String = "")
         datagrid.Rows.Clear()
 
-        Dim secured_str As String = search
-        secured_str = DreadKnight(secured_str)
-        Dim strWords As String() = secured_str.Split(New Char() {" "c})
-        Dim name As String
-        Dim mysql As String
+        Dim searchFilter As String = BuildEmpSearchFilter(search, "A", "A.BIOMETRICID", True)
 
-        If search.Length <> 0 Then
-
-            mysql = "SELECT 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME, 
-                        BIOMETRICID, EMP_POSITION, COMPANY, STATUS, DATE_ENDED, RATE_DAILY, SOA_PATH, SOA_REMARKS
-                    FROM TBL_EMPLOYEE A WHERE SOA_PATH IS NOT NULL and ("
-
-            For Each name In strWords
-                mysql &= $"{vbCr}UPPER(BIOMETRICID) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(LASTNAME || ', ' || FIRSTNAME || 
-                                    CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
-                                    END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{name}%') OR"
-                mysql &= $"{vbCr}UPPER(COMPANY) LIKE UPPER('%{name}%') OR "
-                mysql &= $"{vbCr}UPPER(EMP_POSITION) LIKE UPPER('%{name}%')) 
-                        AND NOT EXISTS (
-                                   SELECT 1
-                                   FROM USER_ACCESSIBILITY UA
-                                   WHERE UA.COMPANY = A.COMPANY
-                                   AND UA.USERID = {userID})
-                        ORDER BY FULLNAME  ASC "
-            Next
-
-        Else
-            mysql = $"SELECT 
-                        LASTNAME || ', ' || FIRSTNAME || 
-                        CASE
-                            WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
-                            ELSE ''
-                        END || 
-                        CASE 
-                            WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX
-                            ELSE ''
-                        END AS FULLNAME, 
-                        BIOMETRICID, EMP_POSITION, COMPANY, STATUS, DATE_ENDED, RATE_DAILY, SOA_PATH, SOA_REMARKS
-                    FROM TBL_EMPLOYEE A 
-                    WHERE (SOA_PATH IS NOT NULL)
-                    AND NOT EXISTS (
-                            SELECT 1
-                            FROM USER_ACCESSIBILITY UA
-                            WHERE UA.COMPANY = A.COMPANY
-                            AND UA.USERID = {userID})"
-        End If
+        Dim mysql As String = $"SELECT 
+                    A.LASTNAME || ', ' || A.FIRSTNAME || 
+                    CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END || 
+                    CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END AS FULLNAME, 
+                    A.BIOMETRICID, A.EMP_POSITION, A.COMPANY, A.STATUS, A.DATE_ENDED, A.RATE_DAILY, A.SOA_PATH, A.SOA_REMARKS
+                FROM TBL_EMPLOYEE A 
+                WHERE A.SOA_PATH IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM USER_ACCESSIBILITY UA
+                      WHERE UA.COMPANY = A.COMPANY
+                        AND UA.USERID = {userID}
+                  )
+                  {searchFilter}
+                ORDER BY FULLNAME ASC"
 
         TestingScript_String(mysql)
         Using ds As DataSet = LoadSQL(mysql, "TBL_EMPLOYEE")
@@ -4453,25 +4031,63 @@ Module SelectFromDatabase
     End Sub
 
     Friend Sub Lists_Change_Minimum_RAte(listview As ListView)
-        Dim mysql As String = $"Select * From CHANGE_MINIMUM_RATE ORDER BY RATE"
+        Dim mysql As String = "SELECT * FROM CHANGE_MINIMUM_RATE ORDER BY PAYDATE DESC, RATE DESC"
 
         Using ds As DataSet = LoadSQL(mysql, "CHANGE_MINIMUM_RATE")
-            If ds.Tables(0).Rows.Count > 0 Then
-
+            listview.BeginUpdate()
+            Try
                 listview.Items.Clear()
-                progressBarStart(ds.Tables(0).Rows.Count)
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 Then
+                    Dim hasRegion As Boolean = ds.Tables(0).Columns.Contains("REGION")
+                    For Each dr As DataRow In ds.Tables(0).Rows
+                        Dim payText As String = If(IsDBNull(dr("PAYDATE")), "", CDate(dr("PAYDATE")).ToShortDateString)
+                        Dim startText As String = If(IsDBNull(dr("STARTING_DATE")), "", CDate(dr("STARTING_DATE")).ToShortDateString)
+                        Dim rateText As String = If(IsDBNull(dr("RATE")), "0", dr("RATE").ToString())
+                        Dim regText As String = If(hasRegion AndAlso Not IsDBNull(dr("REGION")), dr("REGION").ToString(), "")
 
-                For Each dr In ds.Tables(0).Rows
-                    With dr
-                        Dim i As ListViewItem = listview.Items.Add(.Item("PAYDATE"))
-                        i.SubItems.Add(.Item("STARTING_DATE"))
-                        i.SubItems.Add(.Item("RATE"))
-                    End With
-                    frmMainForm.AppProgressBar.Value += 1
-                Next
-            End If
+                        Dim i As ListViewItem = listview.Items.Add(payText)
+                        i.SubItems.Add(startText)
+                        i.SubItems.Add(rateText)
+                        i.SubItems.Add(regText)
+                    Next
+                End If
+            Finally
+                listview.EndUpdate()
+            End Try
         End Using
-
-        progressBarEnd()
     End Sub
+
+    Private Function BuildEmpSearchFilter(searchText As String, empAlias As String, bioExpr As String, Optional includeExtendedCols As Boolean = False) As String
+        If String.IsNullOrWhiteSpace(searchText) Then Return ""
+
+        Dim secured_str As String = DreadKnight(searchText.Trim())
+        Dim words As String() = secured_str.Split(New Char() {" "c, ","c, "."c}, StringSplitOptions.RemoveEmptyEntries)
+        If words.Length = 0 Then Return ""
+
+        Dim fullNameExpr As String = $"UPPER(COALESCE({empAlias}.LASTNAME, '') || ' ' || COALESCE({empAlias}.FIRSTNAME, '') || ' ' || COALESCE({empAlias}.MIDDLENAME, '') || ' ' || COALESCE({empAlias}.SUFFIX, ''))"
+        Dim sb As New System.Text.StringBuilder()
+
+        For Each word As String In words
+            sb.Append($" AND (UPPER({bioExpr}) LIKE UPPER('%{word}%') ")
+            sb.Append($"OR {fullNameExpr} LIKE UPPER('%{word}%') ")
+            sb.Append($"OR UPPER(COALESCE({empAlias}.COMPANY, '')) LIKE UPPER('%{word}%') ")
+            sb.Append($"OR UPPER(COALESCE({empAlias}.BRANCHCODE, '')) LIKE UPPER('%{word}%')")
+
+            If includeExtendedCols Then
+                sb.Append($" OR UPPER(COALESCE({empAlias}.EMP_STATUS, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.EMP_POSITION, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.SSSNO, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.PHILHEALTHNO, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.TINNO, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.PAGIBIG, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.HO_CATEGORY, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.COMMON_CATEGORY, '')) LIKE UPPER('%{word}%')")
+                sb.Append($" OR UPPER(COALESCE({empAlias}.EMAILADD, '')) LIKE UPPER('%{word}%')")
+            End If
+
+            sb.Append(")")
+        Next
+
+        Return sb.ToString()
+    End Function
 End Module

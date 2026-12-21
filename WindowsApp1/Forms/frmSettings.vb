@@ -12,7 +12,6 @@
             GetEmail(Email_TXT, Password_TXT)
         End If
 
-        PopulateComboBox_Any(Rate_City_ComboB, "PAYROLL_CITY_BRANCH", "CITY")
         PopulateComboBox_Any(ClockBranch_CB, "TBL_EMPLOYEE", "BRANCHCODE")
         PopulateComboBox_Any(City_Combo, "PAYROLL_CITY_BRANCH", "CITY")
         PopulateComboBox_Any(CityCode_Combo, "TBL_EMPLOYEE", "BRANCHCODE")
@@ -22,6 +21,10 @@
         CategoriesDropdown(cbCName, "NAME")
         Lists_City_Branch(CityBranch_List)
         Lists_Change_Minimum_RAte(MRC_list)
+        LoadRegionDropdowns()
+
+        dtpMRCPaydate.Value = Today
+        dtpMRCStartingDate.Value = Today
 
         Dim tm As New Date(1, 1, 1, 0, 0, 0)
         For x = 1 To 48
@@ -31,8 +34,6 @@
             ClockEmp_IN_CB.Items.Add(tm.ToShortTimeString)
             ClockEmp_OUT_CB.Items.Add(tm.ToShortTimeString)
         Next
-
-        Rate_City_ComboB.Items.Insert(0, "")
     End Sub
 
     Private Sub Close_LBL_Click(sender As Object, e As EventArgs) Handles Close_LBL.Click
@@ -220,41 +221,13 @@
         End If
     End Sub
 
-    Private Sub Rate_Branch_BTN_Click(sender As Object, e As EventArgs) Handles Rate_Branch_BTN.Click
-        If Rate_City_ComboB.SelectedIndex >= 0 And Not Rate_CityAmount_TXT.Text = "" Then
-
-            Dim result As DialogResult = MsgBox($"Minimum rate will be updated, proceed anyway?", MessageBoxButtons.YesNo)
-            If result = DialogResult.Yes Then
-
-                SaveRATE_City("CITY", Rate_City_ComboB.Text, Rate_CityAmount_TXT.Text, True)
-
-                SaveMinimum_RATE(Rate_City_ComboB.Text, Rate_CityAmount_TXT.Text, Ecola_TXT.Text, frmMainForm.Paydate)
-
-                SaveLogs($"UPDATED MINIMUM RATE - City({Rate_City_ComboB.Text}), Rate( from {Rate_CityAmount_TXT.Tag} to {Rate_CityAmount_TXT.Text} ), Paydate - {frmMainForm.Paydate}", frmMainForm.UserName_LBL.Text)
-
-                CityClear_BTN.PerformClick()
-
-                MsgBox("Successfully updated!", MsgBoxStyle.Information, "Information")
-
-                Lists_Rate(Rate_list)
-            End If
-
-        Else
-
-            If Not Rate_City_ComboB.SelectedIndex >= 0 Then MsgBox("Invalid City! Kindly click CITY-BRANCH to add new City or Branch!", MsgBoxStyle.Exclamation, "Error")
-            If Rate_CityAmount_TXT.Text = "" Then MsgBox("Kindly indicate rate amount!", MsgBoxStyle.Exclamation, "Error")
-
+    Private Sub Rate_BranchAmount_TXT_KeyPress(sender As Object, e As KeyPressEventArgs) Handles Rate_BioNo_TXT.KeyPress, txtMRCRate.KeyPress, txtMRCEcola.KeyPress
+        Dim tb As TextBox = TryCast(sender, TextBox)
+        If e.KeyChar = "."c Then
+            If tb Is Nothing OrElse tb.Text.Contains(".") Then e.Handled = True
+        ElseIf Not Char.IsDigit(e.KeyChar) AndAlso Not Char.IsControl(e.KeyChar) Then
+            e.Handled = True
         End If
-    End Sub
-
-    Private Sub Rate_BranchAmount_TXT_KeyPress(sender As Object, e As KeyPressEventArgs) Handles Rate_CityAmount_TXT.KeyPress, Rate_BioNo_TXT.KeyPress
-
-        If e.KeyChar <> ChrW(Keys.Back) Then
-            If Not Char.IsNumber(e.KeyChar) AndAlso Not Char.IsControl(e.KeyChar) AndAlso Not e.KeyChar = "." Then
-                e.Handled = True
-            End If
-        End If
-
     End Sub
 
     Private Sub Rate_Search_BTN_Click(sender As Object, e As EventArgs) Handles Rate_Search_BTN.Click
@@ -464,38 +437,41 @@
     End Sub
 
     Private Sub SaveCity_BTN_Click(sender As Object, e As EventArgs) Handles SaveCity_BTN.Click
-        If City_Combo.Text <> Nothing And CityBName_Combo.Text <> Nothing And CityCode_Combo.Text <> Nothing And Address_Combo.Text <> Nothing Then
+        If City_Combo.Text <> Nothing And CityBName_Combo.Text <> Nothing And CityCode_Combo.Text <> Nothing And Address_Combo.Text <> Nothing And cboBranchRegion.SelectedIndex >= 0 Then
 
             Dim result As DialogResult = MsgBox($"Branch information will be Saved/Updated, proceed anyway?", MessageBoxButtons.YesNo)
             If result = DialogResult.Yes Then
 
-                SaveCityBranch(CityCode_Combo.Text, CityBName_Combo.Text, City_Combo.Text, BranchCategory_Combo.Text, Address_Combo.Text)
+                SaveCityBranch(CityCode_Combo.Text, CityBName_Combo.Text, City_Combo.Text, BranchCategory_Combo.Text, Address_Combo.Text, cboBranchRegion.Text)
                 Lists_City_Branch(CityBranch_List)
 
-                '==================== TRANSACTION LOGS =========================
                 If SaveCity_BTN.Tag = Nothing Then SaveCity_BTN.Tag = "ADDED"
-                SaveLogs($"{SaveCity_BTN.Tag} CITY BRANCH - City({City_Combo.Text}), Code({CityCode_Combo.Text}), BranchName({CityBName_Combo.Text}), BranchCat({BranchCategory_Combo.Text}), Address({Address_Combo.Text})", frmMainForm.UserName_LBL.Text)
+                SaveLogs($"{SaveCity_BTN.Tag} CITY BRANCH - Region({cboBranchRegion.Text}), City({City_Combo.Text}), Code({CityCode_Combo.Text}), BranchName({CityBName_Combo.Text}), BranchCat({BranchCategory_Combo.Text}), Address({Address_Combo.Text})", frmMainForm.UserName_LBL.Text)
+                ClearCity_BTN.PerformClick()
             End If
-
         Else
-            MsgBox("Please Complete the Details", MsgBoxStyle.Exclamation, "Error")
+            MsgBox("Please Complete the Details (including Region).", MsgBoxStyle.Exclamation, "Error")
         End If
     End Sub
 
     Private Sub ClearCity_BTN_Click(sender As Object, e As EventArgs) Handles ClearCity_BTN.Click
         City_Combo.Text = Nothing
-        CityBName_Combo.Text = Nothing
         CityCode_Combo.Text = Nothing
+        CityBName_Combo.Text = Nothing
+        BranchCategory_Combo.Text = Nothing
+        Address_Combo.Text = Nothing
+        cboBranchRegion.SelectedIndex = -1
     End Sub
 
     Private Sub CityBranch_List_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles CityBranch_List.MouseDoubleClick
-
         If CityBranch_List.Items.Count = 0 Then Exit Sub
-        City_Combo.Text = CityBranch_List.Items(CityBranch_List.FocusedItem.Index).SubItems(0).Text
-        CityBName_Combo.Text = CityBranch_List.Items(CityBranch_List.FocusedItem.Index).SubItems(1).Text
-        CityCode_Combo.Text = CityBranch_List.Items(CityBranch_List.FocusedItem.Index).SubItems(2).Text
-        Address_Combo.Text = CityBranch_List.Items(CityBranch_List.FocusedItem.Index).SubItems(3).Text
-        BranchCategory_Combo.Text = CityBranch_List.Items(CityBranch_List.FocusedItem.Index).SubItems(4).Text
+        Dim item As ListViewItem = CityBranch_List.Items(CityBranch_List.FocusedItem.Index)
+        City_Combo.Text = item.SubItems(0).Text
+        CityBName_Combo.Text = item.SubItems(1).Text
+        CityCode_Combo.Text = item.SubItems(2).Text
+        Address_Combo.Text = item.SubItems(3).Text
+        BranchCategory_Combo.Text = item.SubItems(4).Text
+        If item.SubItems.Count > 5 Then cboBranchRegion.Text = item.SubItems(5).Text
 
         SaveCity_BTN.Tag = "UPDATE"
     End Sub
@@ -522,18 +498,6 @@
         Rate_BioNo_TXT.Text = Rate_list.Items(Rate_list.FocusedItem.Index).SubItems(2).Text
     End Sub
 
-    Private Sub CityClear_BTN_Click(sender As Object, e As EventArgs) Handles CityClear_BTN.Click
-        Rate_City_ComboB.Text = ""
-        Rate_CityAmount_TXT.Clear()
-        Ecola_TXT.Clear()
-    End Sub
-
-    Private Sub Rate_City_ComboB_SelectedValueChanged(sender As Object, e As EventArgs) Handles Rate_City_ComboB.SelectedValueChanged
-        Dim ecola = GetEcola("CITY", Rate_City_ComboB.SelectedItem)
-        Rate_CityAmount_TXT.Text = GetMinimumRate("CITY", Rate_City_ComboB.SelectedItem)
-        Rate_CityAmount_TXT.Tag = Rate_CityAmount_TXT.Text
-        Ecola_TXT.Text = IIf(ecola = 0, Nothing, ecola)
-    End Sub
 
     Private Sub RegularRate_TXT_KeyPress(sender As Object, e As KeyPressEventArgs) Handles SpecialRate_TXT.KeyPress, RegularRate_TXT.KeyPress
         If e.KeyChar <> ChrW(Keys.Back) Then
@@ -562,12 +526,90 @@
         btnCSearch.PerformClick()
     End Sub
 
+    Private Sub LoadRegionDropdowns()
+        Dim regions As String() = {
+            "NCR",
+            "CAR",
+            "REGION I",
+            "REGION II",
+            "REGION III",
+            "REGION IV-A (CALABARZON)",
+            "REGION IV-B (MIMAROPA)",
+            "REGION V",
+            "REGION VI",
+            "REGION VII",
+            "REGION VIII",
+            "REGION IX",
+            "REGION X",
+            "REGION XI",
+            "REGION XII",
+            "REGION XIII (CARAGA)",
+            "BARMM"
+        }
+
+        cboMRCRegion.Items.Clear()
+        cboMRCRegion.Items.AddRange(regions)
+
+        cboBranchRegion.Items.Clear()
+        cboBranchRegion.Items.AddRange(regions)
+    End Sub
+
+    Private Sub cboMRCRegion_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboMRCRegion.SelectedIndexChanged
+        If cboMRCRegion.SelectedIndex < 0 Then Exit Sub
+
+        Dim curRate As Double = GetMinimumRate("REGION", cboMRCRegion.Text)
+        Dim curEcola As Double = GetEcola("REGION", cboMRCRegion.Text)
+
+        txtMRCRate.Text = If(curRate > 0, curRate.ToString(), "")
+        txtMRCRate.Tag = txtMRCRate.Text
+        txtMRCEcola.Text = If(curEcola > 0, curEcola.ToString(), "")
+    End Sub
+
+    Private Sub btnMRCClear_Click(sender As Object, e As EventArgs) Handles btnMRCClear.Click
+        cboMRCRegion.SelectedIndex = -1
+        txtMRCRate.Clear()
+        txtMRCRate.Tag = Nothing
+        txtMRCEcola.Clear()
+    End Sub
+
     Private Sub btnMRateChangeSave_Click(sender As Object, e As EventArgs) Handles btnMRateChangeSave.Click
-        If txtMRCRate.Text = Nothing Then
-            MsgBox("Please input the rate.", MsgBoxStyle.Exclamation)
-        Else
-            SaveChangeMinimumRate(dtpMRCPaydate.Value, dtpMRCStartingDate.Value, txtMRCRate.Text)
+        If cboMRCRegion.SelectedIndex < 0 Then
+            MsgBox("Please select a Region.", MsgBoxStyle.Exclamation, "Invalid")
+            Exit Sub
+        End If
+
+        Dim newRate As Decimal
+        If String.IsNullOrWhiteSpace(txtMRCRate.Text) OrElse Not Decimal.TryParse(txtMRCRate.Text.Trim(), newRate) OrElse newRate <= 0 Then
+            MsgBox("Please input a valid minimum rate.", MsgBoxStyle.Exclamation, "Invalid")
+            Exit Sub
+        End If
+
+        Dim msg As String = $"Minimum rate will be updated for {cboMRCRegion.Text}:{vbCrLf}{vbCrLf}" &
+                            $"Paydate: {dtpMRCPaydate.Value:MMMM dd, yyyy}{vbCrLf}" &
+                            $"Starting Date: {dtpMRCStartingDate.Value:MMMM dd, yyyy}{vbCrLf}" &
+                            $"New Daily Rate: {newRate:N2}{vbCrLf}{vbCrLf}" &
+                            $"Proceed anyway?"
+
+        If MsgBox(msg, MessageBoxButtons.YesNo, "Confirm Minimum Rate Change") = DialogResult.Yes Then
+            Dim payDateVal As Date = dtpMRCPaydate.Value.Date
+            Dim startDateVal As Date = dtpMRCStartingDate.Value.Date
+
+            ' 1. Same per-branch saving flow tulad sa dating Rate tab (gamit ang REGION)
+            SaveRATE_City("REGION", cboMRCRegion.Text, newRate.ToString(), True, payDateVal)
+
+            ' 2. I-update ang MINIMUM_RATE at OLD_MINIMUM_RATE sa PAYROLL_CITY_BRANCH
+            SaveMinimum_RATE(cboMRCRegion.Text, newRate.ToString(), txtMRCEcola.Text.Trim(), payDateVal.ToShortDateString, "REGION")
+
+            ' 3. I-record ang rate change sa CHANGE_MINIMUM_RATE
+            SaveChangeMinimumRate(payDateVal.ToShortDateString, startDateVal.ToShortDateString, CDbl(newRate), cboMRCRegion.Text)
+
+            SaveLogs($"UPDATED MINIMUM RATE - Region({cboMRCRegion.Text}), Rate(from {txtMRCRate.Tag} to {newRate}), Paydate({payDateVal:d}), Starting({startDateVal:d})", frmMainForm.UserName_LBL.Text)
+
             Lists_Change_Minimum_RAte(MRC_list)
+            Lists_Rate(Rate_list)
+            btnMRCClear.PerformClick()
+
+            MsgBox("Successfully saved and updated!", MsgBoxStyle.Information, "Information")
         End If
     End Sub
 End Class

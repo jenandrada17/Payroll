@@ -19,6 +19,8 @@ Public Class frmReport
     Private isDeductionLoaded As Boolean = False
     Private isSBULoaded As Boolean = False
     Private is13MonthLoaded As Boolean = False
+    Private isPayoutAddLoaded As Boolean = False
+    Private isUpdatingPayoutAddCombo As Boolean = False
 
     Private Sub StartProgress(Optional maxVal As Integer = 100, Optional initialVal As Integer = 10)
         Cursor = System.Windows.Forms.Cursors.WaitCursor
@@ -68,7 +70,8 @@ Public Class frmReport
                     Rem_Paydate_Combo,
                     CostPaydate_Combo,
                     PaydateSBU_Combo,
-                    LoanPaydate_Combo
+                    LoanPaydate_Combo,
+                    cbPayoutAdd_Paydate
                 }
                 PopulateComboBoxes_PayDate(comboBoxes, "PAYROLL_PAYOUT", "PAYDATE")
                 isPaydatesLoaded = True
@@ -126,6 +129,9 @@ Public Class frmReport
             ElseIf Not isSILComboLoaded AndAlso IsInTab(tab, SILYear_Combo) Then
                 PopulatePaydate_Yearly(SILYear_Combo, "PAYROLL_ATTENDANCE", "PAYDATE")
                 isSILComboLoaded = True
+            ElseIf Not isPayoutAddLoaded AndAlso IsInTab(tab, cbPayoutAdd_Category) Then
+                LoadPayoutAdditionalCategories()
+                isPayoutAddLoaded = True
             End If
         Finally
             EndProgress()
@@ -3444,5 +3450,188 @@ Public Class frmReport
 
     Private Sub btnListOfAllowance_Click(sender As Object, e As EventArgs) Handles btnListOfAllowance.Click
         LoadListOfAllowance()
+    End Sub
+
+    Private Sub LoadPayoutAdditionalCategories(Optional selectedPaydate As String = "")
+        isUpdatingPayoutAddCombo = True
+        Try
+            Dim previousChoice As String = If(cbPayoutAdd_Category.SelectedItem IsNot Nothing, cbPayoutAdd_Category.SelectedItem.ToString(), "-- ALL --")
+
+            PopulateComboBox(cbPayoutAdd_Category, "CATEGORIES WHERE NAME = 'PAYOUT ADDITIONAL'", "CATEGORY")
+
+            Dim payDate As DateTime
+            If DateTime.TryParse(selectedPaydate, payDate) Then
+                If payDate.Month = 12 AndAlso payDate.Day = 15 Then
+                    Dim bonusCat As String = $"Loyalty & Performance Bonus {payDate.Year}"
+                    If Not cbPayoutAdd_Category.Items.Contains(bonusCat) Then cbPayoutAdd_Category.Items.Add(bonusCat)
+                End If
+                If payDate.Month = 1 AndAlso payDate.Day = 15 Then
+                    Dim silCat As String = $"SIL Refund ({payDate.Year - 1})"
+                    If Not cbPayoutAdd_Category.Items.Contains(silCat) Then cbPayoutAdd_Category.Items.Add(silCat)
+                End If
+            End If
+
+            cbPayoutAdd_Category.Items.Insert(0, "-- ALL --")
+
+            Dim idx As Integer = cbPayoutAdd_Category.Items.IndexOf(previousChoice)
+            cbPayoutAdd_Category.SelectedIndex = If(idx >= 0, idx, 0)
+        Finally
+            isUpdatingPayoutAddCombo = False
+        End Try
+    End Sub
+
+    Private Sub cbPayoutAdd_Paydate_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cbPayoutAdd_Paydate.SelectedIndexChanged
+        If cbPayoutAdd_Paydate.SelectedIndex < 0 Then Exit Sub
+
+        LoadPayoutAdditionalCategories(cbPayoutAdd_Paydate.Text)
+        isPayoutAddLoaded = True
+        LoadPayoutAdditional()
+    End Sub
+
+    Private Sub cbPayoutAdd_Category_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cbPayoutAdd_Category.SelectedIndexChanged
+        If isUpdatingPayoutAddCombo Then Exit Sub
+        If cbPayoutAdd_Paydate.SelectedIndex < 0 Then Exit Sub
+
+        LoadPayoutAdditional()
+    End Sub
+
+    Public Sub LoadPayoutAdditional()
+        If cbPayoutAdd_Paydate.SelectedIndex < 0 OrElse cbPayoutAdd_Category.SelectedIndex < 0 Then Exit Sub
+
+        Dim payDate As DateTime
+        If Not DateTime.TryParse(cbPayoutAdd_Paydate.Text, payDate) Then Exit Sub
+        Dim payDateIso As String = payDate.ToString("yyyy-MM-dd")
+        Dim selectedCategory As String = cbPayoutAdd_Category.Text.Trim()
+
+        rptPayoutAdditional.LocalReport.DataSources.Clear()
+        StartProgress(100, 15)
+
+        Try
+            Dim categoryFilter As String = ""
+            If selectedCategory = "-- ALL --" Then
+                Dim catList As New List(Of String)
+                For i As Integer = 1 To cbPayoutAdd_Category.Items.Count - 1
+                    Dim itemText As String = cbPayoutAdd_Category.Items(i).ToString().Trim()
+                    If itemText <> "" Then catList.Add($"UPPER('{DreadKnight(itemText)}')")
+                Next
+
+                If catList.Count > 0 Then
+                    categoryFilter = $" AND UPPER(TRIM(A.CATEGORY)) IN ({String.Join(", ", catList)})"
+                End If
+            Else
+                categoryFilter = $" AND UPPER(TRIM(A.CATEGORY)) = UPPER('{DreadKnight(selectedCategory)}')"
+            End If
+
+            Dim dt As New DataTable()
+            With dt
+                .Columns.Add("NAME")
+                .Columns.Add("AMOUNT")
+                .Columns.Add("BRANCH")
+                .Columns.Add("POSITION")
+                .Columns.Add("CATEGORY")
+            End With
+
+            Dim mysql As String = $"SELECT
+                                        A.ID,
+                                        A.BIO_NO,
+                                        A.AMOUNT,
+                                        A.CATEGORY,
+                                        C.BRANCHNAME,
+                                        B.PHOTO_CATEGORY,
+                                        B.BRANCHCODE AS BRANCH_CODE,
+                                        B.HO_CATEGORY,
+                                        B.COMPANY,
+                                        B.EMP_POSITION,
+                                        B.LASTNAME || ', ' || B.FIRSTNAME ||
+                                        CASE
+                                            WHEN B.MIDDLENAME IS NOT NULL AND B.MIDDLENAME <> '' THEN ' ' || LEFT(B.MIDDLENAME, 1) || '.'
+                                            ELSE ''
+                                        END ||
+                                        CASE
+                                            WHEN B.SUFFIX IS NOT NULL AND B.SUFFIX <> '' THEN ' ' || B.SUFFIX
+                                            ELSE ''
+                                        END AS FULLNAME
+                                    FROM RECORDED_ALLOW_DEDUC A
+                                    INNER JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIO_NO
+                                    LEFT JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE
+                                    WHERE A.PAYDATE = '{payDateIso}'
+                                      AND A.TRANSAC_NAME = 'ALLOWANCE'
+                                      AND COALESCE(A.AMOUNT, 0) <> 0
+                                      {categoryFilter}
+                                      AND NOT EXISTS (
+                                          SELECT 1
+                                          FROM USER_ACCESSIBILITY UA
+                                          WHERE UA.COMPANY = B.COMPANY
+                                            AND UA.USERID = {userID}
+                                      )
+                                    ORDER BY A.CATEGORY, FULLNAME, A.ID;"
+
+            StepProgress(40)
+            TestingScript_String(mysql)
+
+            Using ds As DataSet = LoadSQL(mysql, "RECORDED_ALLOW_DEDUC")
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                    Dim rows As DataRowCollection = ds.Tables(0).Rows
+                    Dim totalRows As Integer = Math.Max(1, rows.Count)
+                    Dim stepInt As Integer = Math.Max(1, totalRows \ 20)
+                    Dim idx As Integer = 0
+
+                    For Each dr As DataRow In rows
+                        Dim fullName As String = If(IsDBNull(dr("FULLNAME")), "", dr("FULLNAME").ToString())
+                        Dim amountStr As String = FormatNumber(If(IsDBNull(dr("AMOUNT")), 0D, CDec(dr("AMOUNT"))))
+                        Dim categoryName As String = If(IsDBNull(dr("CATEGORY")), "", dr("CATEGORY").ToString())
+                        Dim positionName As String = If(IsDBNull(dr("EMP_POSITION")), "", dr("EMP_POSITION").ToString())
+
+                        Dim rawBranchCode As String = If(IsDBNull(dr("BRANCH_CODE")), "", dr("BRANCH_CODE").ToString().Trim())
+                        Dim branchName As String = If(IsDBNull(dr("BRANCHNAME")), "", dr("BRANCHNAME").ToString().Trim())
+                        Dim company As String = If(IsDBNull(dr("COMPANY")), "", dr("COMPANY").ToString().Trim())
+                        Dim hoCategory As String = If(IsDBNull(dr("HO_CATEGORY")), "", dr("HO_CATEGORY").ToString().Trim())
+                        Dim photoCategory As String = If(IsDBNull(dr("PHOTO_CATEGORY")), "", dr("PHOTO_CATEGORY").ToString().Trim())
+
+                        Dim displayBranch As String = If(rawBranchCode = "", hoCategory, branchName)
+
+                        If company = "DALTON" Then
+                            displayBranch = If(rawBranchCode = "", hoCategory, TitleCase(company) & "-" & branchName)
+                        End If
+
+                        If hoCategory = "GHS/P&G UY Admin Office" OrElse hoCategory = "GHS/P&G UY Admin Operation" _
+                           OrElse hoCategory.Contains("Dalton") OrElse hoCategory.Contains("Photo") OrElse hoCategory.Contains("PGC") Then
+                            displayBranch = hoCategory
+                        End If
+
+                        If photoCategory <> "" Then
+                            displayBranch = photoCategory
+                        End If
+
+                        dt.Rows.Add(fullName, amountStr, displayBranch, positionName, categoryName)
+
+                        idx += 1
+                        If (idx Mod stepInt) = 0 Then StepProgress(40 + CInt((idx * 45.0) / totalRows))
+                    Next
+                Else
+                    MsgBox("No records found for the selected paydate and category.", MsgBoxStyle.Information, "Information")
+                End If
+            End Using
+
+            StepProgress(90)
+
+            Dim titleLabel As String = If(selectedCategory = "-- ALL --", "ALL PAYOUT ADDITIONAL", selectedCategory.ToUpper())
+            Dim formName As String = $"LIST OF {titleLabel} - {payDate:MMMM dd, yyyy}"
+
+            Dim paramList As New List(Of Microsoft.Reporting.WinForms.ReportParameter) From {
+                New Microsoft.Reporting.WinForms.ReportParameter("paramFormName", formName)
+            }
+
+            Dim rds As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet1", dt)
+            rptPayoutAdditional.LocalReport.ReportEmbeddedResource = "WindowsApp1.rpt_ListOfAllowance.rdlc"
+            rptPayoutAdditional.LocalReport.DataSources.Add(rds)
+            rptPayoutAdditional.LocalReport.SetParameters(paramList)
+            rptPayoutAdditional.RefreshReport()
+
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
+        Finally
+            EndProgress()
+        End Try
     End Sub
 End Class
