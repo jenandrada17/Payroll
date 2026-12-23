@@ -2025,7 +2025,7 @@ Public Class frmReport
 
             NetBranch_Combo.Items.Clear()
 
-            Dim mysql = $"Select B.*, C.*,
+            Dim mysql = $"Select A.*, B.*, C.*, B.BRANCHCODE as BRANCH_CODE,
                                  LASTNAME || ', ' || FIRSTNAME || 
                                         CASE
                                             WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' 
@@ -2076,11 +2076,11 @@ Public Class frmReport
                     ElseIf NetBranch_Combo.SelectedIndex = 2 Then '=== Gensan Perfect 
 
                         mysql = $"Select * From PAYROLL_PAYOUT A 
-                                        inner JOIN TBL_EMPLOYEE B ON B.BRANCHCODE = A.BIOMETRIC_ID 
+                                        inner JOIN TBL_EMPLOYEE B ON B.BIOMETRICID = A.BIOMETRIC_ID 
                                         left JOIN PAYROLL_CITY_BRANCH C ON C.BRANCHCODE = B.BRANCHCODE
-                                        where PAYDATE  = '{paydatee}' and B.COMPANY  = 'PHOTO' 
-                                            and B.PHOTO_CATEGORY = 'GENSAN PERFECT'
-                                            or B.HO_CATEGORY IN ('Photo Admin Office', 'Photo Admin Operation'))
+                                        where A.PAYDATE = '{paydatee}' 
+                                          and ((B.COMPANY = 'PHOTO' and B.PHOTO_CATEGORY = 'GENSAN PERFECT')
+                                               or B.HO_CATEGORY IN ('Photo Admin Office', 'Photo Admin Operation'))
                                         Order by B.BRANCHCODE"
 
                         PlusS = "GENSAN PERFECT"
@@ -2623,7 +2623,11 @@ Public Class frmReport
                                         END AS FULLNAME
                                         From TBL_EMPLOYEE A 
                                         LEFT JOIN PAYROLL_CITY_BRANCH B ON B.BRANCHCODE = A.BRANCHCODE 
-                                        where upper(FULLNAME) like upper('%{search}%') or upper(COMPANY) like upper('%{search}%') or upper(BRANCHCODE) like upper('%{search}%') 
+                                        where UPPER(A.LASTNAME || ', ' || A.FIRSTNAME ||
+                                              CASE WHEN A.MIDDLENAME IS NOT NULL AND A.MIDDLENAME <> '' THEN ' ' || LEFT(A.MIDDLENAME, 1) || '.' ELSE '' END ||
+                                              CASE WHEN A.SUFFIX IS NOT NULL AND A.SUFFIX <> '' THEN ' ' || A.SUFFIX ELSE '' END) LIKE UPPER('%{DreadKnight(search)}%')
+                                            or UPPER(A.COMPANY) LIKE UPPER('%{DreadKnight(search)}%')
+                                            or UPPER(A.BRANCHCODE) LIKE UPPER('%{DreadKnight(search)}%')
                                         ORDER BY FULLNAME"
                 End If
             End If
@@ -2723,12 +2727,6 @@ Public Class frmReport
         End If
     End Sub
 
-    Private Sub SBU_LV_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles SBU_LV.MouseDoubleClick
-        If SBU_LV.Items.Count >= 0 Then
-            LoadSBU(SBU_LV.Items(SBU_LV.FocusedItem.Index).SubItems(4).Tag)
-        End If
-    End Sub
-
     Private Sub Month_LV_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles Month_LV.MouseDoubleClick
         If Month_LV.FocusedItem Is Nothing Then Exit Sub
 
@@ -2746,13 +2744,17 @@ Public Class frmReport
         End Try
     End Sub
 
+    Private Sub SBU_LV_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles SBU_LV.MouseDoubleClick
+        If SBU_LV.FocusedItem Is Nothing Then Exit Sub
+        LoadSBU(SBU_LV.FocusedItem.SubItems(4).Tag)
+    End Sub
+
     Private Sub DeducHistory_List_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles DeducHistory_List.MouseDoubleClick
-        If DeducHistory_List.Items.Count > 0 Then
-            Dim deduct_id As Integer = DeducHistory_List.Items(DeducHistory_List.FocusedItem.Index).SubItems(1).Tag
-            Dim category As String = DeducHistory_List.Items(DeducHistory_List.FocusedItem.Index).SubItems(1).Text
-            Dim fullname As String = DeducHistory_List.Items(DeducHistory_List.FocusedItem.Index).SubItems(0).Text
-            LoadDeduction(deduct_id, category, fullname)
-        End If
+        If DeducHistory_List.FocusedItem Is Nothing Then Exit Sub
+        Dim deduct_id As Integer = DeducHistory_List.FocusedItem.SubItems(1).Tag
+        Dim category As String = DeducHistory_List.FocusedItem.SubItems(1).Text
+        Dim fullname As String = DeducHistory_List.FocusedItem.SubItems(0).Text
+        LoadDeduction(deduct_id, category, fullname)
     End Sub
 
     Private Sub PaydateNet_ComboB_SelectedIndexChanged(sender As Object, e As EventArgs) Handles PaydateNet_ComboB.SelectedIndexChanged
@@ -3032,6 +3034,13 @@ Public Class frmReport
                                 TARDINESS = 0
                             End If
 
+                            'Dim isFixMonthly As Boolean = If(IsDBNull(.Item("FIX_MONTHLY_RATE")), False, CBool(.Item("FIX_MONTHLY_RATE")))
+                            'If isFixMonthly Then
+                            '    OVERTIME = 0
+                            '    HOLIDAY = 0
+                            '    TARDINESS = 0
+                            'End If
+
                             If BRANCH_CODE = Nothing Then
                                 BRANCHNAME = HO_CATEGORY.TrimEnd()
                             End If
@@ -3138,8 +3147,10 @@ Public Class frmReport
     End Sub
 
     Private Sub PrintList_btn_Click(sender As Object, e As EventArgs) Handles PrintList_btn.Click
-        If Month_LV.Items.Count >= 0 Then
-            Print_13Month_LIST(Range_Combo.Text)
+        If Month_LV.Items.Count > 0 Then
+            Dim selRange As DateTime = Nothing
+            DateTime.TryParse(Range_Combo.Text, selRange)
+            Print_13Month_LIST(selRange)
         End If
     End Sub
 
@@ -3354,27 +3365,32 @@ Public Class frmReport
 
     Private Sub ReassignmentAppointment_Filter()
         Dim addCondition As String = ""
-        If cbAction.Text <> Nothing Then addCondition = $"AND ACTION_NAME = '{cbAction.Text}'"
+        If cbAction.Text <> Nothing Then addCondition = $" AND ACTION_NAME = '{DreadKnight(cbAction.Text)}'"
         If cbDateEffectivity.SelectedItem <> Nothing Then
             Dim DATE_start As DateTime = cbDateEffectivity.Text
             Dim DATE_end As New DateTime(DATE_start.Year, DATE_start.Month, System.DateTime.DaysInMonth(DATE_start.Year, DATE_start.Month))
-            addCondition &= $"AND EFFECTIVE_DATE BETWEEN '{DATE_start.ToShortDateString}' AND '{DATE_end.ToShortDateString}'"
+            addCondition &= $" AND EFFECTIVE_DATE BETWEEN '{DATE_start:yyyy-MM-dd}' AND '{DATE_end:yyyy-MM-dd}'"
         End If
         LoadReassigment(addCondition)
     End Sub
 
     Private Sub btnSearchReassign_Click(sender As Object, e As EventArgs) Handles btnSearchReassign.Click
-        If txtReassignment.Text <> Nothing Then LoadReassigment($"AND UPPER(LASTNAME || ', ' || FIRSTNAME || 
+        If String.IsNullOrWhiteSpace(txtReassignment.Text) Then
+            LoadReassigment()
+        Else
+            Dim q As String = DreadKnight(txtReassignment.Text.Trim())
+            LoadReassigment($" AND UPPER(LASTNAME || ', ' || FIRSTNAME || 
                                     CASE WHEN MIDDLENAME IS NOT NULL AND MIDDLENAME <> '' THEN ' ' || LEFT(MIDDLENAME, 1) || '.' ELSE ''
                                     END || 
-                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX  ELSE ''
-                                    END) LIKE UPPER('%{txtReassignment.Text}%')")
+                                    CASE WHEN SUFFIX IS NOT NULL AND SUFFIX <> '' THEN ' ' || SUFFIX ELSE ''
+                                    END) LIKE UPPER('%{q}%')")
+        End If
     End Sub
 
     Public Sub LoadReassigment(Optional addCondition As String = Nothing)
         rptReassignment.LocalReport.DataSources.Clear()
+        StartProgress(100, 15)
         Try
-
             Dim dt_Reassignment As New DataTable()
             With dt_Reassignment
                 .Columns.Add("FULLNAME")
@@ -3399,43 +3415,53 @@ Public Class frmReport
                                         End As FULLNAME
                                 FROM HR_LETTER A 
                                 INNER JOIN TBL_EMPLOYEE B ON B.ID = A.EMP_ID
-                                WHERE ACTION_NAME IS NOT NULL {addCondition}"
+                                WHERE ACTION_NAME IS NOT NULL {addCondition}
+                                ORDER BY A.EFFECTIVE_DATE DESC, FULLNAME ASC"
 
             TestingScript_String(sql)
-            Using ds As DataSet = LoadSQL(sql, "HR_LETTER")
-                If ds.Tables(0).Rows.Count > 0 Then
-                    progressBarStart(ds.Tables(0).Rows.Count)
-                    For Each dr In ds.Tables(0).Rows
-                        With dr
+            StepProgress(35)
 
-                            Dim FULLNAME As String = .Item("FULLNAME")
-                            Dim EFFECTIVE_DATE As String = .Item("EFFECTIVE_DATE")
-                            Dim EMP_POSITION As String = .Item("EMP_POSITION")
-                            Dim FROM_BRANCH As String = .Item("FROM_BRANCH")
-                            Dim TO_BRANCH As String = .Item("TO_BRANCH")
-                            Dim REMARKS As String = .Item("REMARKS")
-                            Dim DATE_CREATED As String = IIf(IsDBNull(.Item("DATE_CREATED")), Nothing, .Item("DATE_CREATED"))
-                            Dim ACTION_NAME As String = .Item("ACTION_NAME")
-                            Dim ACTION_STATUS As String = .Item("ACTION_STATUS")
+            Using ds As DataSet = LoadSQL(sql, "HR_LETTER")
+                If ds IsNot Nothing AndAlso ds.Tables.Count > 0 AndAlso ds.Tables(0).Rows.Count > 0 Then
+                    Dim rows As DataRowCollection = ds.Tables(0).Rows
+                    Dim totalRows As Integer = Math.Max(1, rows.Count)
+                    Dim stepInt As Integer = Math.Max(1, totalRows \ 20)
+                    Dim idx As Integer = 0
+
+                    For Each dr As DataRow In rows
+                        With dr
+                            Dim FULLNAME As String = If(IsDBNull(.Item("FULLNAME")), "", .Item("FULLNAME").ToString())
+                            'Dim EFFECTIVE_DATE As String = If(IsDBNull(.Item("EFFECTIVE_DATE")), "", .Item("EFFECTIVE_DATE").ToString())
+                            Dim EMP_POSITION As String = If(IsDBNull(.Item("EMP_POSITION")), "", .Item("EMP_POSITION").ToString())
+                            Dim FROM_BRANCH As String = If(IsDBNull(.Item("FROM_BRANCH")), "", .Item("FROM_BRANCH").ToString())
+                            Dim TO_BRANCH As String = If(IsDBNull(.Item("TO_BRANCH")), "", .Item("TO_BRANCH").ToString())
+                            Dim REMARKS As String = If(IsDBNull(.Item("REMARKS")), "", .Item("REMARKS").ToString())
+                            'Dim DATE_CREATED As String = If(IsDBNull(.Item("DATE_CREATED")), Nothing, .Item("DATE_CREATED").ToString())
+                            Dim ACTION_NAME As String = If(IsDBNull(.Item("ACTION_NAME")), "", .Item("ACTION_NAME").ToString())
+                            Dim ACTION_STATUS As String = If(IsDBNull(.Item("ACTION_STATUS")), "", .Item("ACTION_STATUS").ToString())
+
+                            Dim EFFECTIVE_DATE As String = If(IsDBNull(.Item("EFFECTIVE_DATE")), "", CDate(.Item("EFFECTIVE_DATE")).ToString("MM/dd/yyyy"))
+                            Dim DATE_CREATED As String = If(IsDBNull(.Item("DATE_CREATED")), "", CDate(.Item("DATE_CREATED")).ToString("MM/dd/yyyy"))
 
                             dt_Reassignment.Rows.Add(FULLNAME, EFFECTIVE_DATE, EMP_POSITION, FROM_BRANCH, TO_BRANCH, REMARKS, DATE_CREATED, ACTION_NAME, ACTION_STATUS)
-
-                            frmMainForm.AppProgressBar.Value += 1
                         End With
 
+                        idx += 1
+                        If (idx Mod stepInt) = 0 Then StepProgress(35 + CInt((idx * 55.0) / totalRows))
                     Next
-                    progressBarEnd()
                 End If
             End Using
 
+            StepProgress(95)
             Dim DATASOURCE As New Microsoft.Reporting.WinForms.ReportDataSource("DataSet1", dt_Reassignment)
             rptReassignment.LocalReport.DataSources.Add(DATASOURCE)
             rptReassignment.RefreshReport()
 
         Catch ex As Exception
             MessageBox.Show(ex.Message, Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error)
+        Finally
+            EndProgress()
         End Try
-
     End Sub
 
     Private Sub Reports_Tab_SelectedIndexChanged(sender As Object, e As EventArgs) Handles Reports_Tab.SelectedIndexChanged
